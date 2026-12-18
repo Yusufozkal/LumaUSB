@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Windows için Türkçe USB yönetimi. Kurulum belleği hazırla, disk sağlığını incele veya dosyalarını kurtarmayı dene.">
+<meta property="og:title" content="Luma USB 2.0">
+<meta property="og:description" content="Windows’ta kurulum medyası, disk sağlığı ve dosya kurtarma.">
+<meta property="og:image" content="https://raw.githubusercontent.com/Yusufozkal/LumaUSB/main/docs/assets/share.png">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<title>Luma USB · Windows için USB araçları</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="usb" viewBox="0 0 24 24"><path d="M5 8h14v9q0 5-5 5h-4q-5 0-5-5zM8 8V2h8v6m-4 5v4"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 13.2A9.3 9.3 0 0 1 10.8 3 9.2 9.2 0 1 0 21 13.2Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1ZM12 5v16"/></symbol>
+<symbol id="zoom" viewBox="0 0 24 24"><path d="M8 3H3v5m18 0V3h-5M3 16v5h5m8 0h5v-5"/></symbol>
+</svg>
+<a href="#basla" class="skip">İçeriğe geç</a>
+<header>
+<nav class="wrap" aria-label="Ana menü">
+<a class="wordmark" href="#basla"><img src="assets/logo.png" alt="" width="34" height="34">Luma <span>USB</span></a>
+<div class="links"><a href="#araclar">Araçlar</a><a href="#kurulum">Kurulum</a><a href="#yardim">Yardım</a></div>
+<div class="controls"><button id="theme" class="round" aria-label="Koyu görünüme geç"><svg><use href="#moon"/></svg></button>
+<a class="repo" href="https://github.com/Yusufozkal/LumaUSB">GitHub <svg><use href="#open"/></svg></a></div>
+</nav>
+</header>
+<main id="basla">
+<div class="wrap">
+<section class="hero" aria-labelledby="product">
+<div class="hero-copy">
+<div class="system"><span class="version">v2.0</span> Windows 10 / 11 <span aria-hidden="true">·</span> x64 <span aria-hidden="true">·</span> Türkçe</div>
+<h1 id="product">Luma <span>USB</span></h1>
+<p>Kurulum belleği hazırla, disk sağlığını incele ve dosyalarını başka bir sürücüye yedekle.</p>
+<div class="actions"><a class="action primary" href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kurulum.exe" download><svg><use href="#download"/></svg>Kurulumu indir</a>
+<a class="action secondary" href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB.exe" download><svg><use href="#usb"/></svg>Taşınabilir sürüm</a></div>
+<div class="requirements">.NET Framework 4.8 &nbsp; · &nbsp; İmzasız EXE &nbsp; · &nbsp; <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/SHA256SUMS.txt">SHA-256</a></div>
+</div>
+<div class="art" aria-hidden="true">
+<div class="glow"></div><div class="orbit"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<img src="assets/drive-art.png" alt="" width="720" height="448">
+</div>
+</section>
+<section id="araclar" class="tour">
+<div class="section-head"><div><div class="caption">UYGULAMA TURU</div><h2>Araçları keşfet</h2></div>
+<div class="steps"><span id="counter">01 / 08</span><button class="round prev" aria-label="Önceki ekran"><svg><use href="#right"/></svg></button><button class="round next" aria-label="Sonraki ekran"><svg><use href="#right"/></svg></button></div></div>
+<div class="tabs" role="tablist" aria-label="Uygulama ekranları"></div>
+<noscript><p class="footnote">Diğer ekranları ve temaları görmek için tarayıcında JavaScript’i etkinleştir. İndirmeler ve yardım bölümü JavaScript olmadan da çalışır.</p></noscript>
+<div class="showcase" role="tabpanel" tabindex="0" id="panel">
+<div class="story"><div class="feature-icon" aria-hidden="true"></div>
+<h3 id="featureTitle" aria-live="polite" aria-atomic="true">USB’ni tanı</h3><p id="featureText">Bağlı belleği seç. Kapasiteyi ve kullanılabilir alanı incele.</p>
+<div id="featureTip" class="tip"></div>
+<a class="mini" href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kilavuz.zip" download><svg><use href="#book"/></svg> Kılavuzu indir (ZIP)</a></div>
+<div class="gallery"><button id="expand" class="screen" aria-label="Ekran görüntüsünü büyüt"><img id="screen" width="1120" height="766" src="assets/drive.png" alt="Luma USB genel bakış"><span class="zoom"><svg><use href="#zoom"/></svg></span></button>
+<div id="examples" role="group" aria-label="Diğer örnek ekranlar" hidden></div></div>
+</div>
+<p class="footnote">Ekran görüntülerinde örnek veriler kullanıldı. Bu tanıtım sayfası disklerine erişmez.</p>
+</section>
+<section id="kurulum" class="install">
+<div><div class="caption">KİŞİSEL KURULUM</div><h2>Rengini seç</h2>
+<p>Paleti, açık veya koyu görünümü ve hareketli geçişleri kurulumda seç. İstersen bu ayarları daha sonra değiştir.</p>
+<div class="swatches" role="group" aria-label="Kurulum ekranı örnekleri"><button aria-pressed="true" data-skin="1">Orkide</button><button aria-pressed="false" data-skin="0">Buz</button><button aria-pressed="false" data-skin="2">Nane</button></div>
+<p class="skin-help" id="skinNote" aria-live="polite">Koyu görünüm · Orkide</p>
+<a class="action primary" href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kurulum.exe" download><svg><use href="#download"/></svg>Kurulumu indir</a></div>
+<div class="setup-preview"><img src="assets/setup-dark.png" width="882" height="558" loading="lazy" alt="Orkide temalı kurulum ekranı" id="skinImage"></div>
+</section>
+<section id="yardim" class="help">
+<div><div class="caption">YARDIM</div><h2>Başlamadan önce</h2><p>Diski değiştirirken hedefi iki kez kontrol et. Önemli dosyaların yedeğini farklı bir diskte tut.</p></div>
+<div class="questions">
+<details open><summary>Dosyalarım kayboldu. Önce ne yapmalıyım?</summary><p>USB’ye yazmayı durdur. Yedekleme menüsünden farklı bir fiziksel diske kurtarma imajı al. Dosya taramasını kopyada çalıştır. Bağlantı sürekli kesiliyorsa aygıtı zorlama.</p></details>
+<details><summary>Hangi işlemler verileri siler?</summary><p>Biçimlendirme seçilen bölümdeki dosyaları siler. Diski tek bölüme dönüştürme, hatalı alanları bölüm dışında bırakma ve önyükleme USB’si hazırlama bütün hedef diski siler. Önce yedeğini doğrula.</p></details>
+<details><summary>Bozuk sektörler kalıcı olarak kapanır mı?</summary><p>Tam tarama sonrasında yeni bir bölüm, hatalı mantıksal adresleri dışarıda tutabilir. Aynı bölümü biçimlendirmek sınırları korur. Ham imaj yazma veya yeniden bölümleme bu ayrımı bozabilir. Fiziksel hücreleri USB denetleyicisi yönetir.</p></details>
+<details><summary>Sıcaklık veya SMART neden eksik?</summary><p>Yönetici modunda tekrar dene. Bazı bellekler ve USB adaptörleri bu bilgileri iletmez. Uyumlu aygıtlarda isteğe bağlı smartmontools ek sayaçlar sağlayabilir.</p></details>
+<details><summary>Hangi özellikler test edildi?</summary><p>263 yerel kontrol geçti. Örnek ISO’lar ayrıca Windows sanal DVD sürücüsünde doğrulandı. Fiziksel USB biçimlendirme, onarım, şifreleme ve imaj yazma ile gerçek Windows önyüklemesi denenmedi. İlk denemen için yedeği olan bir bellek seç.</p></details>
+<details><summary>Dosyayı nasıl doğrularım?</summary><p>EXE’ler dijital imzasızdır. PowerShell’de indirdiğin klasörde <code>Get-FileHash .\LumaUSB-Kurulum.exe</code> çalıştır. Sonucu <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/SHA256SUMS.txt">SHA-256 listesiyle</a> karşılaştır. Bu işlem yayıncı kimliğini doğrulamaz.</p></details>
+</div>
+</section>
+<footer>
+<a class="wordmark" href="#basla"><img src="assets/logo.png" alt="" width="30" height="30">Luma <span>USB</span></a>
+<div><a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kaynak.zip" download>Kaynak kodu</a><a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kilavuz.zip" download>Kılavuz</a><a href="https://github.com/Yusufozkal/LumaUSB/tree/main/downloads/v2.0.0" class="release-link">Sürüm notları</a></div>
+</footer>
+</div>
+</main>
+<dialog id="viewer" aria-label="Ekran görüntüsü"><form method="dialog"><button class="round" aria-label="Kapat"><svg><use href="#close"/></svg></button></form><img id="bigImage" alt=""></dialog>
+<script src="tour.js"></script>
+</body>
+</html>
