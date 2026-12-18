@@ -1,0 +1,42 @@
+# Local build products and test fixtures
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+*.pdb
+*.exe
+*.dll
+*.lnk
+*.tmp
+
+# Keep drive images and personal data out of version control
+*.iso
+*.wim
+*.swm
+*.esd
+*.img
+*.dd
+*.raw
+*.vhd
+*.vhdx
+*.luma
+*.zip
+*.hata.txt
+BitLocker-*.txt
+Autounattend.xml
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+Thumbs.db
+.DS_Store
+
+# Reviewed files for the Windows distribution
+!/downloads/v2.0.0/LumaUSB.exe
+!/downloads/v2.0.0/LumaUSB-Kurulum.exe
+!/downloads/v2.0.0/LumaUSB-Tanitim.zip
+!/downloads/v2.0.0/LumaUSB-Kilavuz.zip
+!/downloads/v2.0.0/LumaUSB-Kaynak.zip
