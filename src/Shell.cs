@@ -29,9 +29,7 @@ static class Program {
 }
 partial class Shell : Window {
     readonly string[] pages={"home","boot","format","vault","backup","recovery","tools","health","settings"};
-    readonly string[] names={"Genel bakış","Önyükleme","Biçimlendir","Şifreleme","Yedekleme","Kurtarma","Araçlar","Disk sağlığı","Ayarlar"};
-    readonly string[] pageColors={"blue","blue","purple","green","teal","orange","pink","muted"};
-    readonly string[] captions={"","ISO veya IMG ile USB hazırla","Hızlı veya tam biçimlendir","USB, dosya ve klasörleri koru","Dosyaları ya da diski kopyala","Kayıp dosyaları ara","Hız, bütünlük ve disk bilgisi",""};
+    readonly string[] names={"Aygıtlar","Önyükleme","Biçimlendir","Şifreleme","Yedekleme","Kurtarma","Araçlar","Disk sağlığı","Ayarlar"};
     string page;
     Grid root,main;
     ScrollViewer scroll;
@@ -49,7 +47,7 @@ partial class Shell : Window {
     }
     void ReadViewOptions(string options) {
         var parts=options.Split(',');
-        int[] max={3,1,3,1,4,1,1,1,1,2,3,2,1,1,1,1,99}, selected=new int[max.Length];
+        int[] max={3,1,2,2,2,1,1,1,1,2,3,2,1,1,1,1,99}, selected=new int[max.Length];
         if(parts.Length!=max.Length+1 || !System.Text.RegularExpressions.Regex.IsMatch(parts[max.Length],@"^(_|[A-Za-z0-9\-]{1,15})$"))return;
         for(int i=0;i<max.Length;i++)if(!Int32.TryParse(parts[i],out selected[i])||selected[i]<0||selected[i]>max[i])return;
         healthMode=selected[0];surfaceMode=selected[1];backupMode=selected[2];scanMode=selected[3];tool=selected[4];
@@ -70,7 +68,8 @@ partial class Shell : Window {
         WindowStyle=WindowStyle.None;
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
         ReadAppearance(preview);LoadBadges();
-        if(!preview && !String.IsNullOrEmpty(options))ReadViewOptions(options);
+        autoMode=section=="guide" || (!preview && section=="home" && Preferences.Read("Mode",0)==0 && String.IsNullOrEmpty(options));
+        if(!preview && !String.IsNullOrEmpty(options)){if(autoMode)ReadResume(options);else ReadViewOptions(options);}
         SourceInitialized+=(s,e)=>HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(Hook);
         detect.Interval=TimeSpan.FromMilliseconds(1400);
         detect.Tick+=(s,e)=>{detect.Stop(); if(busy||overlay!=null||scanning) refreshPending=true;else Reload();};
@@ -80,7 +79,9 @@ partial class Shell : Window {
         PreviewKeyDown+=(s,e)=>{
             if(overlay!=null) {if(e.Key==Key.Escape && !busy){Dismiss();e.Handled=true;} return;}
             if(e.Key==Key.F5) {Reload(); e.Handled=true;}
-            if(Keyboard.Modifiers==ModifierKeys.Control && e.Key>=Key.D1 && e.Key<=Key.D9) {Nav(pages[(int)e.Key-(int)Key.D1]); e.Handled=true;}
+            if(autoMode && e.Key==Key.Escape) { GuideBack();e.Handled=true;return; }
+            if(e.Key==Key.F1 && (page=="format"&&!autoMode || autoMode&&goal==Aim.Format)){UnitHelp();e.Handled=true;return;}
+            if(!autoMode && Keyboard.Modifiers==ModifierKeys.Control && e.Key>=Key.D1 && e.Key<=Key.D9) {Nav(pages[(int)e.Key-(int)Key.D1]); e.Handled=true;}
         };
         if(preview) loading=false;
         Draw();
@@ -94,38 +95,62 @@ partial class Shell : Window {
     async void Reload() {
         if(busy||overlay!=null||scanning){refreshPending=true;return;}
         scanning=true;refreshPending=false;loading=true;
+        bool basic=autoMode;
+        string command=basic?"list":"inventory";
         Draw(false);
         string key=disk==null?null:disk.Key,layout=disk==null?null:disk.Layout;
         int n=volume==null?-1:volume.Number;
         Reply result=null;string err="";
-        try { result=await Task.Run(()=>Storage.Call("list")); }
+        try { result=await Task.Run(()=>Storage.Call(command)); }
         catch(Exception ex) {err=ex.Message;}
         scanning=false;loading=false;
+        if(basic!=autoMode) { Reload();return; }
         if(busy || overlay!=null) { refreshPending=true;return; }
-        disks=result==null?new Disk[0]:(result.Disks??new Disk[0]);
-        disk=disks.FirstOrDefault(x=>x.Key==key && x.Layout==layout);
-        volume=disk==null?null:disk.Parts.FirstOrDefault(x=>x.Number==n);
-        scanError=err;
-        if(result!=null && result.Skipped>0) scanError=result.Skipped+" USB güvenle tanımlanamadı.";
-        if(key!=null && disk==null) {ClearSelection();lastResult="Aygıt veya bölüm düzeni değişti. Hedefi tekrar seçin.";}
+        AcceptInventory(result,err,key,layout,n);
         Draw(false);
         if(refreshPending){ detect.Stop();detect.Start(); }
     }
+    void AcceptInventory(Reply result,string err,string key,string layout,int n) {
+        disks=(result==null?new Disk[0]:(result.Disks??new Disk[0])).Where(d=>d.Usb||(!autoMode && d.Monitor)).ToArray();
+        var prior=disk;
+        disk=key==null?null:disks.FirstOrDefault(x=>x.Key==key && x.Layout==layout && prior!=null && x.Bus==prior.Bus &&
+            x.Monitor==prior.Monitor && x.SystemDisk==prior.SystemDisk && x.Partial==prior.Partial && x.ReadOnly==prior.ReadOnly && x.Media==prior.Media);
+        volume=disk==null?null:disk.Parts.FirstOrDefault(x=>x.Number==n);
+        scanError=err;
+        if(result!=null && result.Skipped>0)scanError=result.Skipped+" aygıt güvenle tanımlanamadı.";
+        if(key!=null && (disk==null || n>=0 && volume==null)) {
+            ClearSelection();lastResult="Aygıt veya bölüm düzeni değişti. Hedefi tekrar seçin.";
+        }
+        if(autoMode && disk!=null && !Available(disk,volume).Contains(goal))ResetGoal();
+    }
     void ClearSelection() {
-        disk=null; volume=null;reading=null;surface=null;diagnosticReport=null;repairReport=null;
+        if(disk!=null && AtRisk(disk))alerts.Add(disk.Key);
+        mediaChoice="";disk=null; volume=null;reading=null;surface=null;diagnosticReport=null;repairReport=null;
+        ResetGoal();
         formatLabel="LUMA"; rename=""; reset=false; full=false; fs=0; unit=0;
     }
     void Select(Disk d,Part p) {
-        bool same=disk!=null && d.Key==disk.Key && d.Layout==disk.Layout;
+        if(loading || busy || d==null || (!d.Usb && (autoMode || !d.Monitor)) || p!=null && !d.Parts.Contains(p))return;
+        bool same=disk!=null && d.Key==disk.Key && d.Layout==disk.Layout && d.Bus==disk.Bus;
         var priorScan=surface;var priorHealth=reading;
         Dismiss(); ClearSelection(); disk=d;volume=p; lastResult="";
         if(same){surface=priorScan;reading=priorHealth;}
+        else if(!d.Usb)surfaceMode=0;
         if(p!=null) { rename=p.Label; if(!String.IsNullOrEmpty(rename))formatLabel=rename; }
         if(p==null || !p.Ready) reset=true;
-        bool award=Earn(LinkBadge);Draw();
+        if(!d.Usb) {healthMode=0;if(page!="home")page="health";}
+        if(autoMode)ContinuePlan();
+        bool award=d.Usb && Earn(LinkBadge);Draw();
         if(award && motion)Burst(root,Math.Max(330,Width-266),49);
     }
-    void Nav(string next) {if(!busy){page=next;Draw();}}
+    bool LockedPage(string section){
+        return disk!=null && !disk.Usb && section!="home" && section!="health" && section!="settings";
+    }
+    void Nav(string next) {
+        if(busy||overlay!=null||autoMode||!pages.Contains(next))return;
+        if(LockedPage(next)){ShowSheet("Bu disk korumalı",Stack(Note("Dahili diskler yalnızca incelenir. Bu işlem için bir USB seçin."),Margin(Btn("Aygıtlara dön",()=>{Dismiss();Nav("home");},"arrow"),0,16)),"shield");return;}
+        page=next;Draw();
+    }
     void Theme() {dark=!dark;SaveAppearance();Draw(false);}
     void Draw(bool animate=true) {
         double saved=scroll==null||animate?0:scroll.VerticalOffset;
@@ -135,14 +160,14 @@ partial class Shell : Window {
         SetFrame();
         var right=new DockPanel{LastChildFill=true};
         var header=Header(); DockPanel.SetDock(header,Dock.Top);right.Children.Add(header);
-        FrameworkElement view=Page();
-        view.MaxWidth=1090;view.HorizontalAlignment=HorizontalAlignment.Stretch;
-        view.Margin=new Thickness(32,11,32,21);
+        FrameworkElement view=autoMode?GuidePage():Page();
+        view.MaxWidth=autoMode?962:1090;view.HorizontalAlignment=HorizontalAlignment.Stretch;
+        view.Margin=autoMode?new Thickness(32,6,32,24):new Thickness(32,11,32,21);
         if(animate)Appear(view);
         scroll=new ScrollViewer{Content=view,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,PanningMode=PanningMode.VerticalOnly,CanContentScroll=false};
         if(motion)EnableWheel(scroll);
         right.Children.Add(scroll);
-        main.Children.Add(SplitGrid(Sidebar(),right,218,true));
+        if(autoMode)main.Children.Add(right);else main.Children.Add(SplitGrid(Sidebar(),right,218,true));
         if(saved>0)scroll.ScrollToVerticalOffset(saved);
     }
     void EnableWheel(ScrollViewer view) {
@@ -179,6 +204,7 @@ partial class Shell : Window {
             string fg=active?"blue":"muted";
             var b=Clickable(Row(Icon(pages[pos],fg,19),Margin(T(names[pos],14.5,active?"blue":"ink",active),12)),()=>Nav(pages[pos]),names[pos],active?"nav":null,12);
             b.Height=43;b.Padding=new Thickness(15,0,0,0);b.HorizontalContentAlignment=HorizontalAlignment.Left;
+            if(LockedPage(pages[pos])){b.IsEnabled=false;b.ToolTip="Bu işlem için Aygıtlar’dan USB seçin.";ToolTipService.SetShowOnDisabled(b,true);}
             if(active)b.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=8,ShadowDepth=2,Opacity=.06,Direction=270};
             if(i==4)top.Children.Add(Margin(T("VERİ VE BAKIM",11,"muted",true),15,23,0,12));
             (pages[i]=="settings"?bottom:top).Children.Add(Margin(b,0,0,0,4));
@@ -198,23 +224,42 @@ partial class Shell : Window {
         };
         return side;
     }
-    string TargetTitle() {
-        if(loading)return "USB’ler taranıyor…";
-        if(disk==null)return disks.Length>0?"USB seç  ·  "+disks.Length+" aygıt":"USB seç";
-        return (volume==null?"Disk "+disk.Id:volume.Title)+"  ·  "+Util.Bytes(disk.Size);
+    void SetMode(bool simple) {
+        if(busy || overlay!=null || simple==autoMode)return;
+        if(!simple && goal==Aim.Format){
+            fs=useCase;unit=0;full=false;reset=NewMedium(disk);partitionStyle=useCase==2?1:0;formatLabel="LUMA";
+        }
+        string detail=goal==Aim.Format?"format":goal==Aim.Health?"health":goal==Aim.Rescue?"recovery":goal==Aim.Windows?"boot":
+            goal==Aim.Protect?"vault":goal==Aim.Backup||goal==Aim.Transfer?"backup":"home";
+        if(goal==Aim.Windows){bootMode=0;bootImage=guideIso;bootStyle=disk.Size>=2199023255552L?1:0;profile=new WindowsProfile();}
+        if(goal==Aim.Rescue)scanMode=2;
+        if(goal==Aim.Backup||goal==Aim.Transfer)backupMode=goal==Aim.Backup?0:2;
+        if(goal==Aim.Health)healthMode=0;
+        if(goal==Aim.Protect){vaultMode=3;cryptMethod=SupportsBitLocker()?0:2;}
+        autoMode=simple;ReadResume("");
+        page=simple?"home":detail;ResetGoal();editing=false;
+        if(simple && disk!=null && !disk.Usb)ClearSelection();
+        if(simple)disks=disks.Where(x=>x.Usb).ToArray();
+        if(!previewMode)Preferences.Set("Mode",simple?0:1);
+        Draw();
+        if(!previewMode && !scanning)Reload();
     }
     FrameworkElement Header() {
-        var choice=Clickable(SplitGrid(SplitGrid(Margin(Icon("format","blue",18),0,0,10),T(TargetTitle(),13.5,"ink",true),0,true),Margin(Icon("down","muted",14),14)),PickDisk,"USB seç","card",12);
-        choice.Padding=new Thickness(14,0,14,0);choice.Height=39;choice.MinWidth=160;choice.MaxWidth=340;choice.HorizontalContentAlignment=HorizontalAlignment.Stretch;choice.HorizontalAlignment=HorizontalAlignment.Left;
-        var refresh=Tiny("refresh","Aygıtları yenile (F5)",Reload);refresh.IsEnabled=!loading;
-        if(loading && motion) {
-            var turn=new RotateTransform();refresh.RenderTransform=turn;
-            turn.BeginAnimation(RotateTransform.AngleProperty,new DoubleAnimation(0,360,TimeSpan.FromSeconds(1.2)){RepeatBehavior=RepeatBehavior.Forever});
+        var mode=Segment(new[]{"Tam otomatik","Detaylı"},autoMode?0:1,i=>SetMode(i==0));
+        mode.Width=234;mode.VerticalAlignment=VerticalAlignment.Center;mode.HorizontalAlignment=HorizontalAlignment.Left;
+        var theme=Tiny(dark?"sun":"moon",dark?"Açık tema":"Koyu tema",Theme);
+        var controls=Row(!autoMode&&quests?BadgeButton():null,autoMode?Tiny("settings","Tercihler",GuidePreferences):null,theme,
+            Margin(new Border{Background=B("line"),Width=1,Height=20},9,0,9),
+            Tiny("min","Küçült",()=>WindowState=WindowState.Minimized),Tiny("max","Boyutu değiştir",Maximize),Tiny("close","Kapat",Close));
+        var g=new Grid{Height=72,Background=Brushes.Transparent};
+        controls.HorizontalAlignment=HorizontalAlignment.Right;
+        if(autoMode) {
+            var logo=Row(LoadArt("Logo.xaml",36),Margin(T("Luma",22,"ink",true),10),Margin(T("USB",16,"muted",true),5,4));
+            logo.HorizontalAlignment=HorizontalAlignment.Left;
+            g.Children.Add(logo);mode.HorizontalAlignment=HorizontalAlignment.Center;
         }
-        var controls=Row(quests?BadgeButton():null,Tiny(dark?"sun":"moon",dark?"Açık tema":"Koyu tema",Theme),Margin(new Border{Background=B("line"),Width=1,Height=20},10,0,10),Tiny("min","Küçült",()=>WindowState=WindowState.Minimized),Tiny("max","Boyutu değiştir",Maximize),Tiny("close","Kapat",Close));
-        var left=SplitGrid(choice,Margin(refresh,6));left.HorizontalAlignment=HorizontalAlignment.Left;
-        var g=SplitGrid(left,controls);g.Height=69;g.Background=Brushes.Transparent;g.MouseLeftButtonDown+=Drag;
-        return Margin(g,32,0,14);
+        g.Children.Add(mode);g.Children.Add(controls);g.MouseLeftButtonDown+=Drag;
+        return Margin(g,32,0,16);
     }
     FrameworkElement Page() {
         switch(page) {
@@ -226,78 +271,13 @@ partial class Shell : Window {
             case "tools":return ToolsPage();
             case "health":return HealthPage();
             case "settings":return SettingsPage();
-            default:return Home();
+            default:return DevicePage(false);
         }
     }
     FrameworkElement Start(string title,string sub,params FrameworkElement[] items) {
         var stack=Stack(T(title,30,"ink",true),Margin(T(sub,14,"muted",false,true),0,6,0,7));
         foreach(var e in items)if(e!=null)stack.Children.Add(Margin(e,0,14));
         return stack;
-    }
-    FrameworkElement Home() {
-        var health=Btn("Disk sağlığı",()=>Nav("health"),"health","tint",37);
-        var title=Margin(SplitGrid(T("Genel bakış",30,"ink",true),health),0,0,0,19);
-        var stack=Stack(title,Hero());
-        if(scanError!="")stack.Children.Add(Margin(Note("USB taraması tamamlanamadı. "+scanError,"orange","warn"),0,12));
-        if(lastResult!="")stack.Children.Add(Margin(Note(lastResult),0,12));
-        stack.Children.Add(Margin(T("Hızlı işlemler",19,"ink",true),0,24,0,14));
-        var cards=new List<FrameworkElement>();
-        for(int n=1;n<=6;n++) {
-            int i=n;
-            var tile=Tile(pages[i],pageColors[i],41);tile.HorizontalAlignment=HorizontalAlignment.Left;
-            var badge=SplitGrid(tile,Icon("right","muted",15));
-            var body=Stack(badge,Margin(T(names[i],16,"ink",true),0,11),Margin(T(captions[i],13,"muted",false,true),0,3));
-            var card=Clickable(body,()=>Nav(pages[i]),names[i],"card",18,17);
-            card.HorizontalContentAlignment=HorizontalAlignment.Stretch;card.VerticalContentAlignment=VerticalAlignment.Top;
-            card.BorderBrush=B("line");card.BorderThickness=new Thickness(1);
-            var wrap=new Grid();wrap.Children.Add(card);
-            if(motion)Appear(wrap,14,30*i);cards.Add(wrap);
-        }
-        stack.Children.Add(EqualGrid(14,cards[0],cards[1],cards[2]));
-        stack.Children.Add(Margin(EqualGrid(14,cards[3],cards[4],cards[5]),0,14));
-        return stack;
-    }
-    FrameworkElement Hero() {
-        var b=Box(null,0,22,"hero1",false);
-        var brush=new LinearGradientBrush{StartPoint=new Point(.04,.17),EndPoint=new Point(.98,.82)};
-        brush.GradientStops.Add(new GradientStop(ColorOf("hero1"),.02));brush.GradientStops.Add(new GradientStop(ColorOf("hero2"),.65));brush.GradientStops.Add(new GradientStop(ColorOf("hero3"),1));b.Background=brush;
-        var art=DriveArt(342);art.HorizontalAlignment=HorizontalAlignment.Right;
-        if(motion) {
-            var tr=new TranslateTransform();art.RenderTransform=tr;
-            tr.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(-5,5,TimeSpan.FromSeconds(2.8)){EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut},AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever});
-        }
-        var visuals=new Grid{IsHitTestVisible=false,ClipToBounds=true,Height=230};
-        visuals.SizeChanged+=(s,e)=>visuals.Clip=new RectangleGeometry(new Rect(0,0,visuals.ActualWidth,visuals.ActualHeight),22,22);
-        for(int i=0;i<7;i++) {
-            var ring=new System.Windows.Shapes.Ellipse{Stroke=B("white",dark?(byte)23:(byte)92),StrokeThickness=1.1,Width=330+i*32,Height=137+i*22,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new Point(.5,.5),RenderTransform=new RotateTransform(-24),Margin=new Thickness(0,0,8-i*16,0)};
-            visuals.Children.Add(ring);
-        }
-        visuals.Children.Add(art);
-        var all=new Grid();all.Children.Add(visuals);
-        string head=disk!=null?disk.Name.Trim():loading?"USB’ler aranıyor":disks.Length>0?"Bir USB seçin":"USB’nizi bağlayın";
-        string sub=disk!=null?disk.Title.Split(new[]{"  ·  "},StringSplitOptions.None).First()+"   ·   "+Util.Bytes(disk.Size)+"   ·   "+disk.Style+"   ·   "+disk.Parts.Length+" bölüm":
-            loading?"Bağlı aygıtlar kontrol ediliyor.":disks.Length>0?"Bağlı "+disks.Length+" aygıttan işlem yapılacak olanı seçin.":"Hazır olduğunda USB’niz burada görünecek.";
-        var text=Stack(Row(new Border{Background=B(disk!=null?"green":"blue"),CornerRadius=new CornerRadius(4),Width=8,Height=8},Margin(T(disk==null?"USB AYGITLARI":disk.ReadOnly?"SALT OKUNUR":"BAĞLI AYGIT",11.5,"heroText",true),8)),
-            Margin(T(head,26,"heroText",true),0,9),Margin(T(sub,14,"heroSub",false,true),0,4));
-        text.VerticalAlignment=VerticalAlignment.Center;
-        if(volume!=null && volume.Capacity>0) {
-            var track=Box(null,0,4,"card",false);track.Height=6;track.Background=B("white",100);
-            var fill=Box(null,0,4,"btn",false);fill.HorizontalAlignment=HorizontalAlignment.Left;
-            double ratio=Math.Max(0,Math.Min(1,1-(double)volume.Free/volume.Capacity));
-            track.SizeChanged+=(s,e)=>{fill.Width=ratio*track.ActualWidth;if(motion)fill.BeginAnimation(WidthProperty,new DoubleAnimation(0,fill.Width,TimeSpan.FromMilliseconds(620)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});};
-            track.Child=fill;
-            text.Children.Add(Margin(track,0,12));
-            text.Children.Add(Margin(T(volume.Title+"  ·  "+volume.Fs+"  ·  "+Util.Bytes(volume.Free)+" boş",13,"heroSub"),0,4));
-        }
-        var action=Btn(disk==null?(disks.Length>0?"Aygıt seç":"Yenile"):"Aygıtı değiştir",()=>{if(disks.Length==0) Reload();else PickDisk();},disks.Length==0?"refresh":"down","btn",39);
-        action.IsEnabled=!loading;
-        text.Children.Add(Margin(Row(action,disk==null?null:Margin(Btn("Ayrıntılar",()=>Nav("tools"),null,"card",39),10)),0,volume!=null?12:19));
-        var cols=new Grid();cols.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        cols.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(.8,GridUnitType.Star)});
-        cols.Children.Add(Margin(text,28,19,4,19));all.Children.Add(cols);
-        all.SizeChanged+=(s,e)=>art.Width=Math.Min(342,all.ActualWidth*.45);
-        all.MinHeight=230; b.Child=all;
-        return b;
     }
 }
 }

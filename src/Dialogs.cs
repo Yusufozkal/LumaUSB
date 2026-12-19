@@ -30,62 +30,64 @@ partial class Shell {
         Appear(box,22);
         layer.Focusable=true;layer.Focus();
     }
+    bool redrawAfterResult;
     void Dismiss() {
         if(busy)return;
         if(overlay!=null)root.Children.Remove(overlay);
         overlay=null;main.IsEnabled=true;main.Focus();
-        if(page=="health")Draw(false);
+        if(page=="health" || redrawAfterResult){redrawAfterResult=false;Draw(false);}
         if(refreshPending){detect.Stop();detect.Start();}
     }
     void Error(string message) {
         ShowSheet("İşlem tamamlanamadı",Stack(T(message,14,"muted",false,true),Margin(Btn("Kapat",Dismiss),0,20)),"warn","red");
     }
     void PickDisk() {
-        if(loading) {ShowSheet("USB’ler aranıyor",T("Tarama bittiğinde aygıtlarınız listelenecek.",14,"muted",false,true),"refresh");return;}
+        bool inspect=!autoMode && (page=="home" || page=="health");
+        var choices=disks.Where(d=>d.Usb || inspect && d.Monitor).ToArray();
+        if(loading) {ShowSheet("Aygıtlar aranıyor",T("Tarama bittiğinde aygıtlarınız listelenecek.",14,"muted",false,true),"refresh");return;}
         var s=Stack();
         if(!String.IsNullOrEmpty(scanError))s.Children.Add(Margin(Note(scanError,"orange","warn"),0,0,0,12));
-        if(disks.Length==0)s.Children.Add(Margin(T("Uygun USB bulunamadı. Bir USB bağlayın ve listeyi yenileyin.",14,"muted",false,true),0,0,0,18));
-        foreach(var d in disks) {
+        if(choices.Length==0)s.Children.Add(Margin(T(inspect?"İncelenebilecek bir aygıt bulunamadı.":"Uygun USB bulunamadı. Bir USB bağlayın ve listeyi yenileyin.",14,"muted",false,true),0,0,0,18));
+        foreach(var d in choices) {
             s.Children.Add(Margin(T(d.Title,15,"ink",true,true),0,4,0,5));
-            s.Children.Add(Margin(T(d.Style+"   ·   "+(d.ReadOnly?"Salt okunur":"USB")+"   ·   "+(String.IsNullOrWhiteSpace(d.Serial)?"Seri numarası yok":"Seri sonu  "+d.Serial.Substring(Math.Max(0,d.Serial.Length-8))),12.5,"muted"),0,0,0,9));
+            s.Children.Add(Margin(T(d.TypeTitle+"   ·   "+(d.Monitor?"Yalnızca inceleme":d.ReadOnly?"Salt okunur":d.Style)+"   ·   Seri sonu  "+SerialHint(d),12.5,"muted"),0,0,0,9));
             bool allowUnlettered=page=="vault" && vaultMode==3 && cryptMethod==1;
             foreach(Part p in d.Parts.Where(x=>x.Ready || allowUnlettered && x.Number>0 && x.Size>=64L*Util.Block).DefaultIfEmpty(null)) {
-                string head=p==null?"Harfsiz disk":p.Ready?p.Title:p.Title+"  ·  Harfsiz";
-                string secondary=p==null?"Tüm disk işlemleri":(String.IsNullOrEmpty(p.Fs)?"Tanımsız":p.Fs)+"   ·   "+Util.Bytes(p.Size)+"   ·   Bölüm "+p.Number;
-                var item=SplitGrid(Stack(T(head,14.5,"ink",true),Margin(T(secondary,13,"muted"),0,3)),Icon(disk==d && volume==p?"check":"right","blue",18));
-                var b=Clickable(item,()=>Select(d,p),head,"soft",12,13);
-                b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-                s.Children.Add(Margin(b,0,0,0,8));
+                s.Children.Add(Margin(PartitionRow(d,p),0,0,0,8));
             }
             s.Children.Add(new Border{Height=9});
         }
         s.Children.Add(EqualGrid(10,Btn("Yenile",()=>{Dismiss();Reload();},"refresh","soft"),Btn("Kapat",Dismiss)));
         if(scanError!="" && !admin)s.Children.Add(Margin(Btn("Yönetici olarak aç",Elevate,"shield","tint"),0,10));
-        ShowSheet("USB seç",s,"format","blue",530);
+        ShowSheet(inspect?"Aygıt seç":"USB seç",s,"format","blue",530);
     }
     void Elevate() {
         try {
-            var psi=new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,page+" "+ViewOptions()){ UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory };
+            var psi=new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,ElevationArgs()){ UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory };
             using(var proc=Process.Start(psi)) if(proc!=null) Close();
         } catch(Win32Exception e) {if(e.NativeErrorCode==1223) Dismiss();else Error(e.Message);}
     }
     bool Need(bool partition=false,bool write=false,bool elevated=false) {
         if(loading||disk==null) {PickDisk();return false;}
+        if(!disk.Usb && (autoMode || !disk.Monitor || page!="health" || write || partition)){Error("Bu disk yalnızca sağlık bilgileri için incelenebilir.");return false;}
+        if(autoMode && goal!=Aim.None && !Available(disk,volume).Contains(goal)){ResetGoal();Draw();Error("Aygıtın durumu değişti. İşlemi tekrar seçin.");return false;}
         if(partition && (volume==null||!volume.Ready)) {Error("Bu işlem için sürücü harfi atanmış bir bölüm seçin.");return false;}
         disk.Check(partition?volume:null,write);
         if(elevated && !admin) {
-            ShowSheet("Yönetici izni gerekiyor",Stack(T("Windows bu işlem için yönetici izni istiyor. Uygulama yeniden açılacak. USB’yi ve gerekirse dosyaları yeniden seçin. Ayarları kontrol edin. Hiçbir işlem kendiliğinden başlamaz.",14,"muted",false,true),
+            ShowSheet("Yönetici izni gerekiyor",Stack(T("Windows bu işlem için yönetici izni istiyor. Uygulama yeniden açılacak. Aynı aygıtı ve gerekiyorsa dosyaları yeniden seçin. Ayarları kontrol edin. Hiçbir işlem kendiliğinden başlamaz.",14,"muted",false,true),
                 Margin(EqualGrid(10,Btn("Vazgeç",Dismiss,null,"soft"),Btn("Yeniden aç",Elevate,"shield")),0,18)),"shield");
             return false;
         }
         return true;
     }
     void Confirm(string title,string detail,bool whole,Func<Job,string> work) {
-        Disk target=disk;
+        Disk target=disk;Part part=volume;
+        if(target==null || !target.Writable || !whole && (part==null || !part.Ready || !target.Parts.Contains(part)))throw new IOException("Yazılabilir bir USB seçin.");
         var who=Stack(T(target.Title,15,"ink",true,true),Margin(T((whole?"Tüm disk  ·  "+target.Parts.Length+" bölüm  ·  "+target.Letters:volume.Title+"  ·  "+Util.Bytes(volume.Size))+
            (String.IsNullOrWhiteSpace(target.Serial)?"":"\nSeri numarası  "+target.Serial),13,"muted",false,true),0,5));
         var input=Field("","Onay metni");
-        var yes=Btn("Verileri sil ve başlat",()=>{ if(input.Text==target.Challenge && disk==target) Run(title,work,false,true); },"warn","danger");
+        var yes=Btn("Verileri sil ve başlat",()=>{ if(refreshPending || loading || disk!=target || volume!=part || !target.Writable){Error("Aygıtlar değişti. Listeyi yenileyip işlemi yeniden kontrol edin.");return;}
+            if(input.Text==target.Challenge)Run(title,work,false,true); },"warn","danger");
         yes.IsEnabled=false;
         input.TextChanged+=(s,e)=>yes.IsEnabled=input.Text==target.Challenge;
         ShowSheet(title,Stack(Box(who,15,14,"soft",false),Margin(T(detail,14,"muted",false,true),0,14),
@@ -94,7 +96,7 @@ partial class Shell {
             Margin(SplitGrid(Margin(Btn("Vazgeç",Dismiss,null,"soft"),0,0,10),yes),0,17)),"warn","red",530);
         input.Focus();
     }
-    async void Run(string title,Func<Job,string> work,bool cancellable=true,bool reload=false,Surface live=null,int mission=-1) {
+    async void Run(string title,Func<Job,string> work,bool cancellable=true,bool reload=false,Surface live=null,int mission=-1,string rescueImage=null) {
         if(busy)return;
         busy=true;
         var cts=new CancellationTokenSource();
@@ -109,7 +111,7 @@ partial class Shell {
         var job=new Job{Stop=cts.Token};
         ShowSheet(title,Stack(SplitGrid(Margin(label,0,0,10),percent),Margin(progress,0,15,0,9),time,
             live==null?null:Margin(SurfacePanel(null,true,job),0,12),
-            Margin(T("İşlem boyunca USB’yi bağlı tutun ve bilgisayarı kapatmayın.",13,"muted",false,true),0,16),
+            Margin(T("İşlem boyunca aygıtı bağlı tutun ve bilgisayarı kapatmayın.",13,"muted",false,true),0,16),
             cancellable?Margin(cancel,0,16):null),"refresh","blue",live==null?495:610);
         job.Progress=(value,status)=>Dispatcher.BeginInvoke(new Action(()=>{
             if(!busy)return;
@@ -125,10 +127,18 @@ partial class Shell {
         catch(OperationCanceledException) {result="İşlem isteğinizle durduruldu. Tamamlanan dosyalar varsa korundu.";aborted=true;}
         catch(Exception e){result=e.Message+(reload?"\n\nİşlem yarıda kalmış olabilir. Aygıtın durumunu kontrol edin.":"");}
         finally {busy=false;cts.Dispose();tick.Stop();watch.Stop();}
+        if(disk!=null && AtRisk(disk))alerts.Add(disk.Key);
         if(ok && job.Editions!=null){EditionSheet(job.Editions,job.Notice);return;}
         if(reload){ClearSelection();refreshPending=true;}
+        redrawAfterResult=autoMode||reload;
+        if(autoMode && ok && goal!=Aim.Health)ResetGoal();
         var stack=Stack(T(result,14,"ink",false,true),Margin(T("Süre  ·  "+watch.Elapsed.ToString(@"hh\:mm\:ss"),13,"muted"),0,13));
         bool earned=ok && String.IsNullOrEmpty(job.Notice) && Earn(mission);
+        if(ok && rescueImage!=null){
+            var original=disk;
+            stack.Children.Add(Margin(Note("Şimdi kopyada JPEG, PNG, PDF ve ZIP dosyalarını arayabilirsiniz. "+searchNote),0,12));
+            stack.Children.Add(Margin(Btn("Kopyada dosya ara",()=>BeginSearch(rescueImage,original),"recovery"),0,10));
+        }
         if(earned)stack.Children.Add(AwardPanel(mission));
         if(job.TextReport!=null && job.ReportTarget!=null)
             stack.Children.Add(Margin(Btn("Raporu kaydet",()=>ExportReport(job.TextReport,job.ReportTarget),"file","tint"),0,12));

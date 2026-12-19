@@ -69,7 +69,7 @@ static partial class Tests {
         descriptor[12]=1;descriptor[26]=255;Check(Native.Temperature(descriptor,48)==null,"Temperature placeholder ignored");
         Check(DriveLock.Target(new Disk{Id=9},new Part{Number=2})==@"\Device\Harddisk9\Partition2","VeraCrypt exact device and partition");
         Reject<IOException>(()=>DriveLock.Target(disk,new Part{Number=0}),"No whole-disk VeraCrypt target");
-        Check(Storage.Resource("Storage.ps1").Length*8/3+128<32767,"Windows encoded command fits process limit");
+        Check(new[]{true,false}.All(inspect=>Storage.Script(inspect).Length*8/3+128<32767 && !Storage.Script(inspect).Contains("#LUMA_OPERATIONS")),"Windows encoded command fits process limit");
         Check(Storage.Resource("Protect.ps1").Length*8/3+128<32767,"BitLocker fixed command fits process limit");
     }
 }

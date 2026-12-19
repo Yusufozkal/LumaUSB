@@ -25,8 +25,8 @@ partial class Shell {
         admin=false;
         Draw();Capture(dir,"home");
         var p=new Part{Letter="R",Label="ÖRNEK",Number=1,Size=32000000000,Capacity=31999000000,Free=12134810720,Fs="exFAT"};
-        var d=new Disk{Id=42,Size=32000000000,Key="TEST",Name="Örnek USB Bellek",Layout="TEST",Serial="ÖRNEK-0000",Sector=512,Style="GPT",Health="Healthy",Parts=new[]{p}};
-        disks=new[]{d,new Disk{Id=43,Size=64000000000,Name="Deneme Aygıtı",Serial="",Parts=new Part[0],Style="RAW"}};
+        var d=new Disk{Bus="USB",Id=42,Size=32000000000,Key="TEST",Name="Örnek USB Bellek",Layout="TEST",Serial="ÖRNEK-0000",Sector=512,Style="GPT",Health="Healthy",Parts=new[]{p}};
+        disks=new[]{d,new Disk{Bus="USB",Id=43,Size=64000000000,Name="Deneme Aygıtı",Serial="",Parts=new Part[0],Style="RAW"}};
         Draw(); Capture(dir,"select");PickDisk();Capture(dir,"choose");Dismiss();Select(d,p);Capture(dir,"drive");
         foreach(var pg in pages) {
             Nav(pg);
@@ -65,12 +65,13 @@ partial class Shell {
         healthMode=0;
         Nav("home");Capture(dir,"night");
         reset=true;full=true;Nav("format");Capture(dir,"full");Confirm("Biçimlendirmeyi onayla","Tam biçimlendirme  ·  exFAT  ·  ÖRNEK",true,j=>""); Capture(dir,"popup");Dismiss();
-        for(int i=0;i<5;i++){tool=i;Nav("tools");Capture(dir,"tool"+i,940,690);}
+        for(int i=0;i<3;i++){tool=i;Nav("tools");Capture(dir,"tool"+i,940,690);}
         for(int i=1;i<4;i++){vaultMode=i;Nav("vault");Capture(dir,"vault"+i,940,690);}
         bootMode=1;Nav("boot");Capture(dir,"raw",940,690);
         scanMode=1;Nav("recovery");Capture(dir,"recover",940,690);
-        backupMode=2;Nav("backup");Capture(dir,"rescue",940,690);
+        scanMode=2;Nav("recovery");Capture(dir,"rescue",940,690);
         dark=false;motion=true;Nav("home");Nav("settings");motion=false;
+        DesignGuide(dir);
     }
 }
 static partial class Tests {
@@ -103,6 +104,21 @@ static partial class Tests {
     }
     [STAThread] public static int Main(string[] args) {
         try {
+            if(args[0]=="inventory") {
+                var all=Storage.Call("inventory");
+                Console.WriteLine("Detected="+all.Disks.Length+" skipped="+all.Skipped);
+                foreach(var d in all.Disks) {
+                    Storage.Guard(d);
+                    if(!d.Usb && (!d.Monitor || d.Writable)) throw new Exception("Unexpected permissions");
+                    Console.WriteLine("MATCH "+d.TypeTitle+" monitoring="+d.Monitor+" system="+d.SystemDisk+" partial="+d.Partial);
+                    if(d.Usb)Console.WriteLine("Volume metadata: "+d.Parts.Count(p=>p.Ready && p.Capacity>0 && !String.IsNullOrWhiteSpace(p.Fs))+" of "+d.Parts.Count(p=>p.Ready)+" assigned partitions");
+                    if(d.Monitor){
+                        var r=Storage.Call("health",d);
+                        Console.WriteLine("Read-only counters available="+(r.Sensor!=null)+" match="+(r.Disk.Key==d.Key && r.Disk.Layout==d.Layout && r.Disk.Monitor));
+                    }
+                }
+                return 0;
+            }
             if(args[0]=="list" || args[0]=="sensors") {
                 var reply=Storage.Call("list");
                 Console.WriteLine("USB count="+reply.Disks.Length+" skipped="+reply.Skipped);

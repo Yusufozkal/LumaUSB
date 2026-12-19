@@ -25,7 +25,15 @@
  </Style>
  <Style TargetType="{x:Type Button}">
   <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="FocusVisualStyle">
+   <Setter.Value>
+    <Style TargetType="{x:Type Control}">
+     <Setter Property="Template">
+      <Setter.Value><ControlTemplate><Border Margin="-2" CornerRadius="11" BorderBrush="#498AEE" BorderThickness="2" IsHitTestVisible="False"/></ControlTemplate></Setter.Value>
+     </Setter>
+    </Style>
+   </Setter.Value>
+  </Setter>
   <Setter Property="HorizontalContentAlignment" Value="Center"/>
   <Setter Property="VerticalContentAlignment" Value="Center"/>
   <Setter Property="BorderThickness" Value="0"/>

@@ -29,8 +29,8 @@ public sealed class Health {
     public bool ExtraFailed;
     public int Count {get{return Values.Skip(2).Count(x=>x!=Unknown)+(Failure.HasValue?1:0);}}
     public string Diagnostic {get{
-        if(!Storage.Admin && (Count==0||!String.IsNullOrWhiteSpace(Issue)))return "Sıcaklık ve SMART için erişim sınırlı olabilir. Yönetici modunda USB’yi tekrar seçip ölçün.";
-        if(Count==0)return "Bu bağlantıda ölçüm alınamadı. USB adaptörü veya bellek sensör aktarmıyor olabilir. Hızlı tarama sensör gerektirmez.";
+        if(!Storage.Admin && (Count==0||!String.IsNullOrWhiteSpace(Issue)))return "Sıcaklık ve SMART için erişim sınırlı olabilir. Yönetici modunda aygıtı tekrar seçip ölçün.";
+        if(Count==0)return "Bu bağlantıda ölçüm alınamadı. Disk veya bağlantı sensör verisi sunmuyor olabilir.";
         string missing=Values[2]==Unknown?(Failure.HasValue?"Sıcaklık":"Sıcaklık ve SMART tahmini"):!Failure.HasValue?"SMART tahmini":"";
         return "Aygıt "+Count+" değer bildirdi."+(missing!=""?" "+missing+" alınamadı.":"")+(ExtraFailed?" smartctl sorgusu tamamlanamadı.":"");
     }}
@@ -70,7 +70,7 @@ public sealed class Health {
         Reply r=Storage.Call("health",d);
         bool? prediction=Native.PredictFailure(d);
         var result=new Health{Device=r.Disk,S=r.Sensor??new Sensors(),Failure=prediction,Source=String.IsNullOrEmpty(r.SensorSource)?"Windows":r.SensorSource,
-            Media=(r.Media=="SSD"||r.Media=="HDD")?r.Media:"USB",State=r.Status=="Online"||String.IsNullOrWhiteSpace(r.Status)?"Çevrimiçi":r.Status,Issue=r.SensorError??""};
+            Media=r.Disk.TypeTitle,State=r.Status=="Online"||String.IsNullOrWhiteSpace(r.Status)?"Çevrimiçi":r.Status,Issue=r.SensorError??""};
         if(!result.S.Temperature.HasValue||result.S.Temperature==0||result.S.Temperature==255){
             int? t=Native.QueryTemperature(d);
             if(t.HasValue) {result.S.Temperature=t;result.Source+="  ·  Aygıt sıcaklığı";}
@@ -81,6 +81,7 @@ public sealed class Health {
     }
     [DllImport("kernel32.dll")] static extern uint GetOEMCP();
     public static string FileSystem(Disk d,Part p,Job job) {
+        if(!d.Usb)throw new IOException("Dosya sistemi denetimi yalnızca uygun USB bölümlerinde çalışır.");
         Storage.Guard(d,p);
         if(!p.Ready || String.IsNullOrWhiteSpace(p.Fs))throw new IOException("Dosya sistemi olan bir bölüm seçin.");
         job.Report(-1,"CHKDSK salt okunur çalışıyor  ·  "+p.Title,true);
@@ -160,7 +161,7 @@ public sealed class Surface {
     }
     public static string Scan(Disk d,bool quick,Surface scan,Job job) {
         scan.Key=d.Key;scan.Layout=d.Layout;
-        job.Report(-1,"Fiziksel USB kimliği doğrulanıyor",true);
+        job.Report(-1,"Fiziksel disk kimliği doğrulanıyor",true);
         using(var stream=Native.Physical(d,false)) scan.Read(stream,d.Size,d.Sector,quick,job);
         job.ReportTarget=d;job.TextReport=scan.Report(d);
         if(scan.Warning)job.Notice=scan.Finished?"Tarama uyarıları":"Kısmi tarama";

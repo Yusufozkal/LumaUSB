@@ -45,7 +45,7 @@ partial class Shell {
             case ArchiveBadge:vaultMode=0;vaultPath="";Nav("vault");return;
             case CopyBadge:backupMode=0;Nav("backup");return;
             case ReportBadge:healthMode=0;Nav("health");return;
-            case EjectBadge:tool=0;Nav("tools");return;
+            case EjectBadge:Nav("home");return;
         }
     }
     void MissionSheet() {

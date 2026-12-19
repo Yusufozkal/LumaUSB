@@ -67,11 +67,14 @@ partial class Shell {
         CaptureSetup(dir,"dark");
         ClickControl("Görevler ve XP");ClickControl("Nane");ClickControl("Açık");ClickControl("Devam et");
         SetupTests.Check(!quests && palette==2 && !dark && stage==1 && !files.Installed,"No automatic install on step change");
+        SetupTests.Check(startMode==0,"Guided mode by default");
+        ClickControl("Detaylı");SetupTests.Check(startMode==1 && !busy && !files.Installed,"Select detailed mode without installing");
         ClickControl("Masaüstü kısayolu oluştur");ClickControl("Başlat menüsüne ekle");ClickControl("Geri");
         SetupTests.Check(stage==0 && desktop && !menu && !quests,"Appearance and shortcuts retained when navigating");
         ClickControl("Görevler ve XP");ClickControl("Devam et");ClickControl("Başlat menüsüne ekle");
         SetupTests.Check(menu && desktop && quests && !busy,"Confirmation page choices");
-        CaptureSetup(dir,"install");
+        SetupTests.Check(startMode==1,"Startup mode retained when navigating");
+        ClickControl("Tam otomatik");CaptureSetup(dir,"install");
         ShowStep(2);status.Text="Luma USB yerleştiriliyor";bar.Width=140;value.Text="34%";CaptureSetup(dir,"busy");
         ShowStep(3);CaptureSetup(dir,"ready");
     }
@@ -98,7 +101,7 @@ static class SetupTests {
             Check(File.ReadAllBytes(package.RemoveExe).SequenceEqual(File.ReadAllBytes(SetupFiles.Self)),"Uninstaller present");
             Check(package.OwnLink(package.Desktop)&&package.OwnLink(package.Menu),"Shortcut targets verified");
             var key=TestRegistry.CurrentUser.Current;
-            Check((string)key.GetValue("DisplayName")=="Luma USB" && (string)key.GetValue("DisplayVersion")=="2.0.0","Per-user app registration");
+            Check((string)key.GetValue("DisplayName")=="Luma USB" && (string)key.GetValue("DisplayVersion")=="3.0.0","Per-user app registration");
             Check((string)key.GetValue("UninstallString")=="\""+package.RemoveExe+"\" /remove" && (string)key.GetValue("InstallLocation")==package.Folder,"Quoted registered uninstaller and location");
             key.SetValue("DisplayVersion","OLD");key.FailOnce="DisplayIcon";
             Denied(()=>package.Apply(false,false,false,Progress),"Registration failure stops update");

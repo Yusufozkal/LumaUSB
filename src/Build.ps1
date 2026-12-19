@@ -10,7 +10,7 @@ $argsBuild=@('/nologo','/platform:x64','/optimize+','/codepage:65001','/utf8outp
 if ($Test){$argsBuild+='/target:exe','/define:TEST','/main:Luma.Tests'}
 else {$argsBuild+='/target:winexe','/main:Luma.Program'}
 if(Test-Path "$PSScriptRoot\Luma.ico") {$argsBuild+="/win32icon:$PSScriptRoot\Luma.ico"}
-foreach($res in 'Drive.xaml','Styles.xaml','Logo.xaml','Storage.ps1','Protect.ps1') {$argsBuild+="/resource:$PSScriptRoot\$res,$res"}
+foreach($res in 'Drive.xaml','Solid.xaml','Platter.xaml','Styles.xaml','Logo.xaml','Storage.ps1','Inventory.ps1','Manage.ps1','Protect.ps1') {$argsBuild+="/resource:$PSScriptRoot\$res,$res"}
 $argsBuild+=(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs').FullName
 & "$fx\csc.exe" @argsBuild
 if($LASTEXITCODE -ne 0) {throw 'Build failed.'}

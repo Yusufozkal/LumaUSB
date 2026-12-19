@@ -18,8 +18,8 @@ using Path=System.IO.Path;
 [assembly: AssemblyTitle("Luma USB Kurulum")]
 [assembly: AssemblyProduct("Luma USB")]
 [assembly: AssemblyDescription("Luma USB kişisel kurulum ve kaldırma")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
 namespace Luma {
 static class Storage {
     internal static string Resource(string name) {return Encoding.UTF8.GetString(SetupFiles.Resource(name)).TrimStart('\uFEFF');}
@@ -51,7 +51,7 @@ partial class Shell : Window {
     readonly SetupFiles files;
     readonly bool remove;
     bool desktop,menu=true,busy,installed;
-    int stage;
+    int stage,startMode;
     Grid root;
     TextBlock status,value;
     Border bar;
@@ -59,6 +59,7 @@ partial class Shell : Window {
     internal Shell(SetupFiles package,bool removing,bool preview=false) {
         files=package;remove=removing;installed=files.Installed;
         ReadAppearance(preview);
+        startMode=preview?0:Preferences.Read("Mode",0)==1?1:0;
         if(!preview && installed) {
             try {desktop=files.OwnLink(files.Desktop);menu=files.OwnLink(files.Menu);}catch{}
         }
@@ -103,7 +104,7 @@ partial class Shell : Window {
         badge.Effect=new System.Windows.Media.Effects.DropShadowEffect{Opacity=.09,ShadowDepth=6,BlurRadius=21,Direction=270};
         panel.Children.Add(Margin(badge,0,0,38,158));Appear(badge,17,160);
         string caption=stage==3?(remove?"Görüşmek üzere":"Başlamaya hazırsın"):remove?"Kaldırma":stage==0?Styles[palette]+"  ·  "+(dark?"Koyu":"Açık"):stage==1?"Kişisel kurulum":"Birazdan hazır";
-        var lower=Stack(T(caption,21,"heroText",true),Margin(T("Luma USB 2.0    /    Windows x64",13,"heroSub"),0,6));
+        var lower=Stack(T(caption,21,"heroText",true),Margin(T("Luma USB 3.0    /    Windows x64",13,"heroSub"),0,6));
         lower.VerticalAlignment=VerticalAlignment.Bottom;
         panel.Children.Add(Margin(lower,26,0,16,27));
         if(stage==3 && !remove)Burst(panel,245,310);
@@ -117,7 +118,7 @@ partial class Shell : Window {
             dot.Height=6;dot.Width=(stage==i || stage==3 && i==2)?28:11;
             line.Children.Add(Margin(dot,0,0,5));
         }
-        line.Children.Add(Margin(T(remove?"KALDIRMA":stage==0?"01    GÖRÜNÜM":stage==1?"02    KISAYOLLAR":stage==2?"03    KURULUM":"03    TAMAMLANDI",11.5,"muted",true),8));
+        line.Children.Add(Margin(T(remove?"KALDIRMA":stage==0?"01    GÖRÜNÜM":stage==1?"02    BAŞLANGIÇ":stage==2?"03    KURULUM":"03    TAMAMLANDI",11.5,"muted",true),8));
         return line;
     }
     void ShowStep(int number,bool animate=true) {
@@ -132,7 +133,7 @@ partial class Shell : Window {
         if(stage==3) {
             var ok=Tile("check","green",62);ok.HorizontalAlignment=HorizontalAlignment.Left;
             body=Stack(ok,Margin(T(remove?"Luma USB kaldırıldı":"Kurulum tamamlandı",29,"ink",true),0,19),
-                Margin(T(remove?"Yedeklerin, kasaların ve kişisel ayarların korundu.":"USB’ni takıp bir aygıt seçerek başlayabilirsin. Kılavuza çevrimdışıyken de erişebilirsin.",15,"muted",false,true),0,8),
+                Margin(T(remove?"Yedeklerin, kasaların ve kişisel ayarların korundu.":"İlk aygıtını seçerek başla. Uygulamanın üst kısmından her zaman mod değiştirebilirsin.",15,"muted",false,true),0,8),
                 warning==""?null:Margin(Note(warning,"orange","warn"),0,15),
                 remove?null:Margin(Btn("Kılavuzu oku",()=>Open(files.Manual,false),"file","soft"),0,21));
             foot=remove?(FrameworkElement)Btn("Bitir",Close,"check","btn",48):SplitGrid(Margin(Btn("Kapat",Close,null,"soft",48),0,0,12),Btn("Luma USB’yi aç",()=>Open(files.Exe,true),"arrow","btn",48),118,true);
@@ -157,10 +158,11 @@ partial class Shell : Window {
             foot=Btn("Devam et",()=>ShowStep(1),"arrow","btn",48);
         }else{
             body=Stack(T(installed?"Kurulumu yenile":"Son dokunuşlar",29,"ink",true),
-                Margin(T("Yalnızca bu Windows hesabına kurulacak.",15,"muted",false,true),0,8,0,20),Location(),
-                Margin(Switch("Başlat menüsüne ekle","",menu,v=>menu=v),-4,16),
-                Margin(Switch("Masaüstü kısayolu oluştur","",desktop,v=>desktop=v),-4,11),
-                Margin(Note("Kurulum USB’ye erişmez. Disk işlemleri uygulama içinden ayrıca onaylanır.","green","shield"),0,17));
+                Margin(T("Bu hesaba kurulur. Kurulum USB’ye erişmez.",14,"muted",false,true),0,6,0,12),Location(),
+                Margin(Labelled("Başlangıç modu",Segment(new[]{"Tam otomatik","Detaylı"},startMode,i=>{startMode=i;ShowStep(1,false);})),0,13),
+                Margin(T(startMode==0?"Üç adımda aygıtına uygun önerileri gör.":"Tüm araçları aç ve dahili diskleri de incele.",13,"muted",false,true),0,6),
+                Margin(Switch("Başlat menüsüne ekle","",menu,v=>menu=v),-4,10),
+                Margin(Switch("Masaüstü kısayolu oluştur","",desktop,v=>desktop=v),-4,5));
             foot=SplitGrid(Margin(Btn("Geri",()=>ShowStep(0),null,"soft",48),0,0,12),Btn(installed?"Kurulumu yenile":"Luma USB’yi kur",Apply,"check","btn",48),112,true);
         }
         var holder=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
@@ -190,7 +192,7 @@ partial class Shell : Window {
             await Task.Run(()=>files.Apply(remove,desktop,menu,(n,msg)=>Dispatcher.Invoke(new Action(()=>{
                 status.Text=msg;value.Text=n+"%";bar.BeginAnimation(WidthProperty,Ease(422*n/100.0,motion?200:0));
             }))));
-            if(!remove && !Preferences.Set("Appearance",Appearance))warning="Görünüm kaydedilemedi. Ayarlar’dan tekrar seçebilirsin.";
+            if(!remove && (!Preferences.Set("Appearance",Appearance) | !Preferences.Set("Mode",startMode)))warning="Bazı tercihler kaydedilemedi. Uygulamada yeniden seçebilirsin.";
             await Task.Delay(motion?405:30);
             busy=false;ShowStep(3);
         }catch(Exception e){busy=false;ShowStep(remove?0:1);Error(e.Message);}

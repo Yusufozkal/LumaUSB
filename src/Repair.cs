@@ -82,7 +82,7 @@ partial class Shell {
         return PanelOf(head,menu,choose,info,warn,
             surface!=null && surface.Bad>0?Note("Son tarama  ·  "+surface.Locations(disk)+"\nSeçili bölümde "+surface.CountIn(volume)+" okunamayan sektör saptandı.","orange","info"):null,
             T("İşlem yalnızca seçilen bölüm için geçerlidir. Tüm disk taramasında bulunan hatalar farklı bir bölümde veya ayrılmamış alanda olabilir.",13,"muted",false,true),
-            EqualGrid(12,Btn("Önce imaj al",()=>{backupMode=2;Nav("backup");},"backup","soft"),review),
+            EqualGrid(12,Btn("Önce imaj al",()=>{scanMode=2;Nav("recovery");},"backup","soft"),review),
             repairReport==null?null:Btn("Son onarım raporunu kaydet",()=>ExportReport(repairReport,disk),"file","soft"));
     }
     void ConfirmRepair(bool deep) {

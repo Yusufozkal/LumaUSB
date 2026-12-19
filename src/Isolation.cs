@@ -74,7 +74,7 @@ partial class Shell {
            plan!=null?IsolationPreview(plan,d,s):Note(reason),
            Note("Tüm veriler silinir. Aynı bölümü biçimlendirmek ayrımı korur. Diski yeniden bölümlemek veya ham imaj yazmak kaldırır. Bellek denetleyicisi fiziksel hücreleri değiştirebilir.","orange","warn"),
            EqualGrid(12,Btn("Tam taramaya git",()=>{surfaceMode=1;healthMode=1;Draw(false);},"health","soft"),go),
-           Btn("Önce kurtarma imajı al",()=>{backupMode=2;Nav("backup");},"backup","tint"));
+           Btn("Önce kurtarma imajı al",()=>{scanMode=2;Nav("recovery");},"backup","tint"));
     }
 }
 }

@@ -48,6 +48,26 @@ internal static class DriveLock {
 }
 partial class Shell {
     int cryptMethod=SupportsBitLocker()?0:1;
+    void LockVolume(PasswordBox pwd,PasswordBox again){
+        if(!Need(true,true,true))return;
+        var d=disk;var p=volume;var pass=pwd.Password;
+        if(pass.Trim().Length<12 || pass.Length>128 || pass!=again.Password)throw new IOException("12–128 karakterlik iki eşleşen parola girin.");
+        string backup=SaveTo("BitLocker-"+p.Letter+"-"+DateTime.Now.ToString("yyyyMMdd")+".txt","txt");if(backup==null)return;
+        d.Avoid(backup);pwd.Clear();again.Clear();
+        ShowSheet("BitLocker ile şifrele",Stack(T(d.Title+"\n"+p.Title+"  ·  "+Util.Bytes(p.Size),15,"ink",true,true),
+            Margin(Note("Seçili bölümün tamamı şifrelenecek. Önceden yedek alın. Kurtarma anahtarı ayrı bir sürücüye düz metin olarak yazılacak.\n"+backup,"orange","warn"),0,16),
+            Margin(EqualGrid(10,Btn("Vazgeç",Dismiss,null,"soft"),Btn("Şifrelemeyi başlat",()=>Run("USB şifreleme",j=>DriveLock.Microsoft(d,p,pass,backup,j),false),"vault")),0,16)),"vault");
+    }
+    void LockCopy(PasswordBox pwd,PasswordBox again){
+        if(!Need(true))return;
+        string pass=pwd.Password;
+        if(pass.Trim().Length<12 || pass!=again.Password)throw new IOException("En az 12 karakterlik iki eşleşen parola girin.");
+        var d=disk;var p=volume;
+        var targetPath=SaveTo("USB-"+DateTime.Now.ToString("yyyyMMdd")+".luma","luma");
+        if(targetPath==null)return;
+        pwd.Clear();again.Clear();
+        Run("USB içerik kasası",j=>{Storage.Guard(d,p);Native.Other(d,targetPath);return Vault.Seal(p.Root,targetPath,pass,j);},mission:ArchiveBadge);
+    }
     FrameworkElement DriveLockPage(FrameworkElement menu) {
         bool can=SupportsBitLocker(),installed=File.Exists(DriveLock.Wizard);
         var method=Segment(new[]{"BitLocker","VeraCrypt","USB içerik kasası"},cryptMethod,i=>{cryptMethod=i;Draw(false);});
@@ -55,16 +75,7 @@ partial class Shell {
         var fields=EqualGrid(12,Labelled("Parola  ·  en az 12 karakter",pwd),Labelled("Parolayı tekrar girin",again));
         var target=Target(false,"USB");
         if(cryptMethod==0) {
-            var start=Btn("USB bölümünü şifrele",()=>{
-                if(!Need(true,true,true))return;
-                var d=disk;var p=volume;var pass=pwd.Password;
-                if(pass.Trim().Length<12 || pass.Length>128 || pass!=again.Password)throw new IOException("12–128 karakterlik iki eşleşen parola girin.");
-                string backup=SaveTo("BitLocker-"+p.Letter+"-"+DateTime.Now.ToString("yyyyMMdd")+".txt","txt");if(backup==null)return;
-                d.Avoid(backup);pwd.Clear();again.Clear();
-                ShowSheet("BitLocker ile şifrele",Stack(T(d.Title+"\n"+p.Title+"  ·  "+Util.Bytes(p.Size),15,"ink",true,true),
-                    Margin(Note("Seçili bölümün tamamı şifrelenecek. Önceden yedek alın. Kurtarma anahtarı ayrı bir sürücüye düz metin olarak yazılacak.\n"+backup,"orange","warn"),0,16),
-                    Margin(EqualGrid(10,Btn("Vazgeç",Dismiss,null,"soft"),Btn("Şifrelemeyi başlat",()=>Run("USB şifreleme",j=>DriveLock.Microsoft(d,p,pass,backup,j),false),"vault")),0,16)),"vault");
-            },"vault");start.IsEnabled=can;
+            var start=Btn("USB bölümünü şifrele",()=>LockVolume(pwd,again),"vault");start.IsEnabled=can;
             return Start("Şifreleme","Windows sürücü şifrelemesi",PanelOf(menu,target,method,
                 can?Note("USB’nin seçili veri bölümü AES-256 ile şifrelenecek. Kurtarma anahtarı farklı bir diske kaydedilip doğrulanır."):Note("Bu Windows sürümünde yeni BitLocker bölüm şifrelemesi kullanılamıyor. Home için VeraCrypt’i seçin.","orange","info"),
                 can?fields:null,can?start:Btn("VeraCrypt’e geç",()=>{cryptMethod=1;Draw(false);},"vault"),
@@ -73,16 +84,7 @@ partial class Shell {
         if(cryptMethod==2) {
             return Start("Şifreleme","USB dosyalarının tamamını tek bir şifreli yedeğe alın.",PanelOf(menu,target,method,fields,
                 Note("Şifreli .luma kasası farklı bir sürücüye kaydedilir. Kaynaktaki dosyalar değişmez. USB bölümünün kendisini şifrelemek için VeraCrypt veya BitLocker seçin.","blue","info"),
-                Btn("Tüm dosyaları şifreli yedekle",()=>{
-                    if(!Need(true))return;
-                    string pass=pwd.Password;
-                    if(pass.Trim().Length<12 || pass!=again.Password)throw new IOException("En az 12 karakterlik iki eşleşen parola girin.");
-                    var d=disk;var p=volume;
-                    var targetPath=SaveTo("USB-"+DateTime.Now.ToString("yyyyMMdd")+".luma","luma");
-                    if(targetPath==null)return;
-                    pwd.Clear();again.Clear();
-                    Run("USB içerik kasası",j=>{Storage.Guard(d,p);Native.Other(d,targetPath);return Vault.Seal(p.Root,targetPath,pass,j);},mission:ArchiveBadge);
-                },"vault")));
+                Btn("Tüm dosyaları şifreli yedekle",()=>LockCopy(pwd,again),"vault")));
         }
         var launch=Btn(installed?"Şifreleme sihirbazını aç":"VeraCrypt’i edin",()=>{
             if(!File.Exists(DriveLock.Wizard)){Addon(true);return;}

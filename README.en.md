@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/cover-en.png" width="100%" alt="Luma USB 2.0 • Windows 10 / 11 x64 • Boot media, diagnostics and recovery">
+  <img src="docs/assets/cover-en.png" width="100%" alt="Luma USB 3.0 • Windows 10 / 11 x64 • Boot media, diagnostics and recovery">
 </p>
 
 <p align="center">
@@ -7,31 +7,44 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kurulum.exe"><img src="docs/assets/download-en.png" width="30%" alt="Download setup"></a>&nbsp;
-  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB.exe"><img src="docs/assets/portable-en.png" width="30%" alt="Portable version"></a>&nbsp;
-  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kilavuz.zip"><img src="docs/assets/guide-en.png" width="30%" alt="Offline guide"></a>
+  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Kurulum.exe"><img src="docs/assets/download-en.png" width="30%" alt="Download setup"></a>&nbsp;
+  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB.exe"><img src="docs/assets/portable-en.png" width="30%" alt="Portable version"></a>&nbsp;
+  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Kilavuz.zip"><img src="docs/assets/guide-en.png" width="30%" alt="Offline guide"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Tanitim.zip"><strong>Download interactive tour</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Tanitim.zip"><strong>Download interactive tour</strong></a> &nbsp; · &nbsp;
   <a href="#downloads">Downloads</a> &nbsp; · &nbsp;
   <a href="#tour">Feature tour</a> &nbsp; · &nbsp;
   <a href="#safety">Safety</a> &nbsp; · &nbsp;
   <a href="#build">Build</a> &nbsp; · &nbsp;
-  <a href="https://github.com/Yusufozkal/LumaUSB/tree/main/downloads/v2.0.0">Release notes</a>
+  <a href="https://github.com/Yusufozkal/LumaUSB/tree/main/downloads/v3.0.0">Release notes</a>
 </p>
 
 **Luma USB** is a Windows desktop utility for preparing boot media, inspecting USB drives and backing up files. The application, installer and offline guide are in **Turkish**.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/night.png">
-    <img src="src/docs/drive.png" width="96%" alt="A sample USB drive showing capacity and six shortcuts">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/auto-dark.png">
+    <img src="src/docs/auto-devices.png" width="96%" alt="Guided selection of a USB device, external SSD or hard drive">
   </picture>
 </p>
 
 > [!IMPORTANT]
-> If a drive contains lost files, avoid formatting, repair and write speed tests. First create a recovery image on a different physical drive under **Yedekleme → Kurtarma imajı**. Scan that copy for files.
+> If a drive contains lost files, avoid formatting, repair and write speed tests. First create a recovery image on a different physical drive under **Kurtarma → Kurtarma imajı al**. Scan that copy for files.
+
+| Guided mode | Detailed mode |
+| --- | --- |
+| [<img src="src/docs/actions.png" alt="Guided actions" width="460">](src/docs/actions.png) | [<img src="src/docs/all-devices.png" alt="USB and internal drives" width="460">](src/docs/all-devices.png) |
+| Choose a device, an action and review the proposed settings. Available actions depend on media type and reported health. | Prepare a USB drive, customize a Windows ISO or view internal drives in read-only mode. System disks have no raw scan or write actions. |
+
+<details>
+<summary><strong>Which allocation unit size should I choose?</strong></summary>
+
+Leave the default if unsure. Select **?** or press **F1** to compare the space used by a 5 KiB file. The assistant recommends sizes for your data. Applying a suggestion only changes the selection.
+
+<img src="src/docs/units-help.png" width="790" alt="Allocation unit comparison for a 5 KiB file">
+</details>
 
 ## Downloads
 
@@ -39,14 +52,14 @@ Windows 10 or 11 x64 with .NET Framework 4.8 is required. Both executables are u
 
 | Package | What to expect |
 | --- | --- |
-| [Setup](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kurulum.exe) | Per-user installation with palette, motion and shortcut choices. |
-| [Portable app](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB.exe) | Start directly from a drive other than the target USB. Appearance and badge preferences are stored in the Windows user profile. |
-| [Offline guide](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kilavuz.zip) | Illustrated instructions in Turkish. Extract the ZIP and open the HTML file locally. |
-| [SHA-256 checksums](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/SHA256SUMS.txt) | Compare the downloaded file with the corresponding release hash using `Get-FileHash`. |
+| [Setup](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Kurulum.exe) | Per-user installation with palette, motion and shortcut choices. |
+| [Portable app](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB.exe) | Start directly from a drive other than the target USB. Appearance and badge preferences are stored in the Windows user profile. |
+| [Offline guide](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Kilavuz.zip) | Illustrated instructions in Turkish. Extract the ZIP and open the HTML file locally. |
+| [SHA-256 checksums](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/SHA256SUMS.txt) | Compare the downloaded file with the corresponding release hash using `Get-FileHash`. |
 
 ## Tour
 
-[Download the interactive tour in Turkish](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Tanitim.zip) and extract the ZIP. Open its HTML file in your browser to explore eight tool categories and three installer themes. No installation is required.
+[Download the interactive tour in Turkish](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Tanitim.zip) and extract the ZIP. Open its HTML file in your browser to explore eight tool categories and three installer themes. No installation is required.
 
 <details open>
 <summary><strong>Disk health and read-only scans</strong></summary>
@@ -95,7 +108,7 @@ Choose from three palettes, light or dark appearance and reduced motion. Eight o
 
 - Formatting erases the selected volume. Repartitioning and writing boot media erase the entire target. Check the disk number, capacity and drive letter before confirming.
 - Fault isolation can place a new partition outside failed logical addresses after a completed full scan. This erases the device. Formatting that partition preserves its bounds. Repartitioning and raw image writing may remove them. Software cannot guarantee permanent physical flash repair.
-- The screenshots use simulated data. The local suite passed 263 checks. Separate tests verified generated ISOs through Windows virtual DVD drives. Physical USB formatting, repair, encryption and image writing, and booting a real Windows installer remain untested.
+- The screenshots use simulated data. The local suite passed 367 checks. Separate tests verified generated ISOs through Windows virtual DVD drives. Physical USB formatting, repair, encryption and image writing, and booting a real Windows installer remain untested.
 
 ## Build
 
@@ -106,4 +119,4 @@ From the repository root in PowerShell on Windows x64, run
 .\src\Test.ps1
 ```
 
-[Build and test details in Turkish](src/README.md) · [Source package](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v2.0.0/LumaUSB-Kaynak.zip) · [Report an issue](https://github.com/Yusufozkal/LumaUSB/issues/new)
+[Build and test details in Turkish](src/README.md) · [Source package](https://github.com/Yusufozkal/LumaUSB/raw/refs/heads/main/downloads/v3.0.0/LumaUSB-Kaynak.zip) · [Report an issue](https://github.com/Yusufozkal/LumaUSB/issues/new)

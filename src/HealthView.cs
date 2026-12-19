@@ -58,7 +58,7 @@ partial class Shell {
     }
     FrameworkElement SurfaceReview() {
         var scan=surface;
-        if(scan==null || scan.Size==0 || scan.Key!=disk.Key || scan.Layout!=disk.Layout)return null;
+        if(disk==null || scan==null || scan.Size==0 || scan.Key!=disk.Key || scan.Layout!=disk.Layout)return null;
         string title=(scan.Quick?"Hızlı örnekleme":"Tam yüzey")+"   ·   "+(scan.Finished?"Tamamlandı":"Kısmi tarama");
         var line=T(title,14,"ink",true,true);
         var metrics=EqualGrid(10,
@@ -73,29 +73,41 @@ partial class Shell {
         Margin(Note(Smart.Installed?"smartctl kurulu. Uyumlu aygıtlardan ek SMART verileri de sorgulanır.":"Ek SMART desteği için smartmontools Windows paketini varsayılan konuma kurup tekrar ölçebilirsiniz."),0,14),
         Margin(Btn("smartmontools seçenekleri",()=>Addon(false),"tools","soft"),0,14)),"health");
     }
+    void ReadHealth() {
+        if(!Need())return;
+        var d=disk;
+        Run("Disk sağlığı",j=>{
+            var snapshot=Health.Read(d,j);
+            reading=snapshot;
+            if(snapshot.Alert)j.Notice="Aygıt uyarısı";else if(snapshot.Count==0)j.Notice="Sensörler okunamadı";
+            j.TextReport=snapshot.Report();j.ReportTarget=d;
+            var values=snapshot.Values;
+            string metrics=String.Join("\n",new[]{0,1,2,3,4,5,6,12,13,14}.Where(i=>values[i]!=Health.Unknown).Select(i=>Health.Titles[i]+"  ·  "+values[i]));
+            return d.TypeTitle+"  ·  Disk "+d.Id+"\n"+metrics+"\n\n"+snapshot.Diagnostic+"\n\n"+snapshot.Summary;
+        },false);
+    }
+    void StartSurface(bool quick) {
+        if(!Need(false,false,true))return;
+        if(!disk.CanScan || autoMode && (!quick || AtRisk(disk)))throw new IOException("Bu aygıt için tarama kapalı.");
+        var d=disk;var result=new Surface();
+        Run("Bad sektör taraması",j=>{string status=Surface.Scan(d,quick,result,j);surface=result;return status;},true,false,result);
+    }
     FrameworkElement HealthPage() {
-        var modes=Segment(new[]{"Sağlık verileri","Bad sektör taraması","Dosya sistemi","Onarım"},healthMode,i=>{healthMode=i;Draw(false);});
+        bool monitor=disk!=null && !disk.Usb,canScan=disk==null||disk.CanScan;
+        if(!canScan || monitor && healthMode>1)healthMode=0;
+        var tabs=new[]{"Sağlık verileri","Bad sektör taraması","Dosya sistemi","Onarım"};
+        var modes=canScan?Segment(tabs.Take(monitor?2:4).ToArray(),healthMode,i=>{healthMode=i;Draw(false);}):Note("Bu disk korumalı. Yalnızca sağlık bilgileri okunabilir.","purple","shield");
         var head=Target(healthMode<2,healthMode==3?"Onarım hedefi":"İncelenecek aygıt");
         FrameworkElement panel;
         if(healthMode==0) {
-            var check=Btn(reading==null?"Sağlık verilerini oku":"Yenile",()=>{
-                if(!Need())return;
-                var d=disk;
-                Run("Disk sağlığı",j=>{
-                    var snapshot=Health.Read(d,j);
-                    reading=snapshot;
-                    if(snapshot.Alert)j.Notice="Aygıt uyarısı";else if(snapshot.Count==0)j.Notice="Sensörler okunamadı";
-                    j.TextReport=snapshot.Report();j.ReportTarget=d;
-                    return "Windows  ·  "+Health.Status(snapshot.Device.Health)+"\nSMART  ·  "+(snapshot.Failure.HasValue?snapshot.Smart:"Aygıttan yanıt alınamadı")+"\n\n"+snapshot.Diagnostic+"\n\n"+snapshot.Summary;
-                },false);
-            },"health");
+            var check=Btn(reading==null?"Sağlık verilerini oku":"Yenile",ReadHealth,"health");
             if(reading==null) {
                 var intro=SplitGrid(Margin(Tile("health","green",51),0,0,15),Stack(T("Aygıtın bildirdiği değerler",17,"ink",true,true),
                     Margin(T("Desteklenen aygıtlarda SMART arıza tahmini, sıcaklık, aşınma ve okuma/yazma sayaçlarını sorgular.",14,"muted",false,true),0,5)),0,true);
                 panel=PanelOf(head,modes,intro,SurfaceReview(),
-                    EqualGrid(12,Metric(0,disk==null?"USB seçin":Health.Status(disk.Health)),Box(Stack(T("Bağlantı",12,"muted"),T(disk==null?"Aygıt bekleniyor":"USB  ·  "+disk.Style,16,"ink",true)),12,12,"soft",false),Box(Stack(T("Kapasite",12,"muted"),T(disk==null?"—":Util.Bytes(disk.Size),16,"ink",true)),12,12,"soft",false)),
-                    Note("USB bellekler ve bazı USB kutuları sensörleri Windows’a iletmez. Yüzey taraması bu veriler olmadan da çalışır."),
-                    SplitGrid(Btn("Sektör taramasına geç",()=>{healthMode=1;Draw(false);},"arrow","soft"),Margin(check,12)));
+                    EqualGrid(12,Metric(0,disk==null?"Aygıt seçin":Health.Status(disk.Health)),Box(Stack(T("Bağlantı",12,"muted"),T(disk==null?"Aygıt bekleniyor":disk.Connection+"  ·  "+disk.Style,16,"ink",true)),12,12,"soft",false),Box(Stack(T("Kapasite",12,"muted"),T(disk==null?"—":Util.Bytes(disk.Size),16,"ink",true)),12,12,"soft",false)),
+                    Note(monitor?"Windows ve aygıtın desteklediği sayaçlar listelenir. Değişiklik yapılmaz.":"USB bellekler ve bazı USB kutuları sensörleri Windows’a iletmez. Yüzey taraması bu veriler olmadan da çalışır."),
+                    check);
             } else {
                 var v=reading.Values;
                 var strip=SplitGrid(Stack(T(reading.Media+"   ·   "+reading.State+"   ·   "+reading.Time.ToString("HH:mm:ss"),14,"ink",true),
@@ -111,7 +123,7 @@ partial class Shell {
                     grid.Children.Add(Margin(Box(Stack(T("Bölüm düzeni",12,"muted"),Margin(T(reading.Device.Style+"  ·  "+reading.Device.Parts.Length+" bölüm",16,"ink",true),0,4)),12,12,"soft",false),4,3,4,4));
                 }
                 panel=PanelOf(head,modes,strip,grid,SurfaceReview(),Note(reading.Diagnostic+" "+reading.Summary,reading.Alert||reading.Count==0?"orange":"blue",reading.Alert?"warn":"info"),
-                    EqualGrid(10,next,Btn("Ölçüm ayrıntıları",SensorHelp,"info","soft")),
+                    canScan&&surface!=null?(FrameworkElement)EqualGrid(10,next,Btn("Ölçüm ayrıntıları",SensorHelp,"info","soft")):Btn("Ölçüm ayrıntıları",SensorHelp,"info","soft"),
                     !admin && (reading.Count==0 || reading.Issue!="")?Btn("Yönetici olarak aç",Elevate,"shield"):null,
                     reading.S.Wear.HasValue?T("Aşınma, üreticinin tahmini ömründen kullanılan payı gösterir.",13,"muted",false,true):null);
             }
@@ -120,20 +132,16 @@ partial class Shell {
             var type=Segment(new[]{"Hızlı örnekleme","Tam yüzey taraması"},surfaceMode,i=>{surfaceMode=i;Draw(false);});
             var scan=surface!=null && surface.Quick==quick?surface:null;
             var desc=T(quick?"256 bölgeden toplam en çok 256 MiB okur. Örneklerin dışında kalan sektörler test edilmez.":"Diskteki tüm mantıksal sektörleri sırayla okur. Hata veren blokları sektör düzeyine kadar inceler.",13.5,"muted",false,true);
-            var launch=Btn(quick?"Hızlı tara":"Tam taramayı başlat",()=>{
-                if(!Need(false,false,true))return;
-                var d=disk;var result=new Surface();
-                Run("Bad sektör taraması",j=>{string status=Surface.Scan(d,quick,result,j);surface=result;return status;},true,false,result);
-            },"play");
+            var launch=Btn(quick?"Hızlı tara":"Tam taramayı başlat",()=>StartSurface(quick),"play");
             FrameworkElement left=scan==null?(FrameworkElement)T("Yavaş blok eşiği  ·  250 ms",13,"muted",false,true):
                 Btn("Raporu kaydet",()=>ExportReport(scan.Report(disk),disk),"file","soft");
             panel=PanelOf(head,modes,type,desc,SurfacePanel(scan,false),
                 scan==null?Note("Fiziksel hasar veya veri kaybı varsa önce kurtarma imajı alın. Yavaş yanıt tek başına arıza kanıtı değildir.","orange","warn"):
                    Note(scan.Summary+(scan.Bad>0?"\n"+scan.Locations(disk):""),scan.Warning?"orange":"green",scan.Warning?"warn":"check"),
                 SplitGrid(left,Margin(launch,10)),
-                scan!=null && scan.Bad>0?(scan.CountIn(volume)>0?
+                !monitor && scan!=null && scan.Bad>0?(scan.CountIn(volume)>0?
                    Btn("Bölüm onarımını incele",()=>{repairMode=1;healthMode=3;Draw(false);},"tools","tint"):
-                   Btn("Kurtarma imajı al",()=>{backupMode=2;Nav("backup");},"backup","tint")):null);
+                   Btn("Kurtarma imajı al",()=>{scanMode=2;Nav("recovery");},"backup","tint")):null);
         } else if(healthMode==3) {
             panel=RepairPanel(head,modes);
         } else {
@@ -147,7 +155,7 @@ partial class Shell {
                 },"shield","CHKDSK  ·  Salt okunur"),
                 diagnosticReport==null?null:Btn("Son raporu kaydet",()=>ExportReport(diagnosticReport,disk),"file","soft"));
         }
-        return Start("Disk sağlığı",healthMode==3 && repairMode==2?"Yeni bölüm düzeninin tamamını diske yazmadan önce önizleyin.":healthMode==3?"Onarım seçili bölüme yazar. Önce önemli verileri başka bir diske yedekleyin.":"Salt okunur tanılama  ·  Aygıt bilgileri, sektör hataları ve dosya sistemi denetimi.",panel);
+        return Start("Disk sağlığı",monitor?"Dahili ve korumalı disklerde değişiklik yapan araçlar kapalıdır.":healthMode==3 && repairMode==2?"Yeni bölüm düzeninin tamamını diske yazmadan önce önizleyin.":healthMode==3?"Onarım seçili bölüme yazar. Önce önemli verileri başka bir diske yedekleyin.":"Salt okunur tanılama  ·  Aygıt bilgileri, sektör hataları ve dosya sistemi denetimi.",panel);
     }
 }
 }

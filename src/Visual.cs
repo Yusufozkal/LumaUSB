@@ -14,6 +14,8 @@ using System.Windows.Shapes;
 namespace Luma {
 partial class Shell {
     static readonly Dictionary<string,string> paths=new Dictionary<string,string> {
+        {"back","M20,12 H4 M11,5 L4,12 11,19"},
+        {"ask","M2,12 A10,10 0 1 1 22,12 A10,10 0 1 1 2,12 M8.8,9 A3.3,3.3 0 1 1 13.8,11.8 Q12,12.7 12,14 M12,17 V17.2"},
         {"trophy","M6,3 H18 V10 A6,6 0 0 1 6,10Z M6,5 H2 V7 Q2,12 7,12 M18,5 H22 V7 Q22,12 17,12 M12,16 V21 M7,21 H17"},
         {"health","M4,12 H8 L11,6 14,18 16,12 H20 M2,12 A10,10 0 1 1 22,12 A10,10 0 1 1 2,12"},
         {"home","M3,4 Q3,3 4,3 H9 Q10,3 10,4 V10 H3Z M14,3 H20 Q21,3 21,4 V10 H14Z M3,14 H10 V21 H4 Q3,21 3,20Z M14,14 H21 V20 Q21,21 20,21 H14Z"},

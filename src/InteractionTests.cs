@@ -35,10 +35,10 @@ partial class Shell {
     internal void Interact(string dir) {
         admin=false;
         var p=new Part{Number=1,Letter="R",Size=16*Util.Block,Capacity=16*Util.Block,Free=8*Util.Block,Fs="exFAT",Label="TEST"};
-        var d=new Disk{Id=42,Name="Sanal aygıt",Size=p.Size,Parts=new[]{p},Health="Healthy",Layout="FAKE",Key="FAKE",Serial="TEST",Style="MBR",Sector=512};
+        var d=new Disk{Bus="USB",Id=42,Name="Sanal aygıt",Size=p.Size,Parts=new[]{p},Health="Healthy",Layout="FAKE",Key="FAKE",Serial="TEST",Style="MBR",Sector=512};
         disks=new[]{d};
         Draw();
-        Touch("USB seç");Touch(p.Title);UiCheck(disk==d && volume==p,"Device chooser");
+        Touch("Disk 42 seç");UiCheck(disk==d && volume==p,"Device chooser");
         UiCheck(Won==1 && !Earn(LinkBadge) && Won==1,"First connection earns once");
         Touch("Görevler ve rozetler");Touch("Parmak izi");UiCheck(page=="tools" && tool==1 && !busy,"Mission opens page without automatic job");
         Touch("Biçimlendir");Touch("Tam  ·  Uzun biçimlendirme");
@@ -90,9 +90,9 @@ partial class Shell {
         Touch("Ayarlar");Touch("Koyu");UiCheck(dark,"Dark appearance");
         Touch("Açık");UiCheck(!dark,"Light appearance");
         Touch("Şifreleme");Touch("Kasayı aç");UiCheck(vaultMode==2,"Vault open action");
-        Touch("Yedekleme");Touch("USB’ye kopyala");UiCheck(backupMode==3,"Copy to USB mode");
-        Touch("Kurtarma");Touch("Kurtarma imajı oluştur");UiCheck(backupMode==2 && page=="backup","Recovery and backup linked");
-        Touch("Önyüklemeye git");UiCheck(page=="boot" && bootMode==1,"Image restore mode");
+        Touch("Yedekleme");Touch("USB’ye kopyala");UiCheck(backupMode==2,"Copy to USB mode");
+        Touch("Kurtarma");Touch("İmaj dosyasını tara");Touch("Kurtarma imajı al");UiCheck(scanMode==2 && page=="recovery" && Locate("Kurtarma imajı oluştur")!=null,"Rescue image is in recovery");
+        Touch("Önyükleme");Touch("Ham imaj  ·  IMG / ISO");UiCheck(page=="boot" && bootMode==1,"Image restore mode");
         Touch("Windows ISO  ·  UEFI");Touch("Özelleştir");Touch("Türkiye ayarları");Touch("Yerel kurulum tercihi");
         UiCheck(profile.Turkish && profile.Local && !profile.Private && editing,"Windows ISO profile switches");
         profile.Computer="LUMA-DESK";profile.Index=2;profile.Extra=@"C:\NotTransferred";
@@ -106,7 +106,7 @@ partial class Shell {
         Touch("BitLocker");UiCheck(cryptMethod==0,"BitLocker selector");
         Touch("VeraCrypt");UiCheck(cryptMethod==1 && !busy,"VeraCrypt selector");
         var hiddenPart=new Part{Number=3,Size=100*Util.Block,Fs="",Letter=""};d.Parts=new[]{p,hiddenPart};
-        Touch("USB seç");Touch("Bölüm 3  ·  Harfsiz");UiCheck(volume==hiddenPart && !busy,"VeraCrypt unlettered partition selectable");
+        Touch("Değiştir");Touch("Bölüm 3  ·  Harfsiz");UiCheck(volume==hiddenPart && !busy,"VeraCrypt unlettered partition selectable");
         Select(d,p);
         Touch("Disk sağlığı");UiCheck(healthMode==3,"Return to previously selected repair tab");Touch("Bölüm dışında bırak");
         UiCheck(!Locate("Planı onayla").IsEnabled,"Cannot repartition without matching full scan");
@@ -116,6 +116,7 @@ partial class Shell {
         Touch("Görevler ve XP");UiCheck(quests && Earn(DigestBadge) && Level==1,"Unlock level exactly once");
         for(int i=0;i<8;i++)Earn(i);
         UiCheck(Won==8 && Level==4 && LevelTitle.Contains("200 XP"),"Maximum XP and level");
+        InteractGuide(dir);
     }
 }
 }

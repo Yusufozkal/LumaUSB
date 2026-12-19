@@ -38,15 +38,36 @@ public sealed class Disk {
     public long Size {get;set;}
     public bool ReadOnly {get;set;}
     public int Sector {get;set;}
+    public string Bus {get;set;}
+    public string Media {get;set;}
+    public bool Monitor {get;set;}
+    public bool SystemDisk {get;set;}
+    public bool Partial {get;set;}
+    public bool Usb { get { return !Monitor && !SystemDisk && !Partial && (Bus=="7" || String.Equals(Bus,"USB",StringComparison.OrdinalIgnoreCase)); } }
+    public bool Writable { get { return Usb && !ReadOnly; } }
+    public bool CanScan { get { return Usb || (Monitor && !SystemDisk && !Partial); } }
+    public string Connection {
+        get {
+            switch(Bus) {
+                case "1":return "SCSI";case "3":return "ATA";case "7":return "USB";case "8":return "RAID";
+                case "10":return "SAS";case "11":return "SATA";case "12":return "SD";case "13":return "MMC";
+                case "17":return "NVMe";case "19":return "UFS";
+                default:return String.IsNullOrWhiteSpace(Bus)?"Bilinmiyor":Bus;
+            }
+        }
+    }
+    public string Kind { get {return Media=="HDD"||Media=="SSD"?Media:Usb?"USB aygıtı":"Tür bildirilmedi";} }
+    public string TypeTitle { get {return Media=="HDD"||Media=="SSD"?Kind+"  ·  "+Connection:Usb?Kind:Connection+"  ·  "+Kind;} }
+    public string DisplayName {get{return String.IsNullOrWhiteSpace(Name)?Kind:Name.Trim();}}
     public string Health {get;set;}
     public Part[] Parts {get;set;}
-    public string Title { get {return "Disk " + Id + "  ·  " + Name.Trim() + "  ·  " + Util.Bytes(Size); } }
+    public string Title { get {return "Disk " + Id + "  ·  " + DisplayName + "  ·  " + Util.Bytes(Size); } }
     public string Letters { get {return String.Join("  ", Parts.Where(p=>p.Ready).Select(p=>p.Letter+":"));} }
     public string Challenge { get {return "SİL " + Id;} }
     public void Check(Part p, bool write) {
         if (String.IsNullOrEmpty(Key) || String.IsNullOrEmpty(Layout) || Size<=0 || Id<0 || Parts==null ||
             (p!=null && !Parts.Contains(p))) throw new IOException("Aygıt değişti. Yeniden seçin.");
-        if(write && ReadOnly) throw new IOException("Bu USB yazma korumalı.");
+        if(write && !Writable) throw new IOException(Usb?"Bu USB yazma korumalı.":"Dahili veya korunan bir disk üzerinde değişiklik yapılamaz.");
         if(write) Avoid(Assembly.GetExecutingAssembly().Location);
     }
     public void Avoid(string path) {
@@ -93,8 +114,19 @@ public static class Storage {
         using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream(file))
         using(var sr=new StreamReader(s,Encoding.UTF8)) return sr.ReadToEnd();
     }
+    internal static string Script(bool inspect) {
+        return Resource("Storage.ps1").Replace("    #LUMA_OPERATIONS",Resource(inspect?"Inventory.ps1":"Manage.ps1"));
+    }
+    internal static bool ReadCommand(string op,bool write) {
+        return !write && (op=="inventory" || op=="list" || op=="health" || op=="guard");
+    }
     public static Reply Call(string op, Disk d=null, Part p=null,bool write=false,Options o=null,string path=null) {
-        if(d!=null) d.Check(p,write);
+        bool inspect=ReadCommand(op,write);
+        if(d!=null) {
+            d.Check(p,write);
+            if(!d.Usb && (!d.Monitor || !inspect || (op!="health" && op!="guard")))
+                throw new IOException("Bu disk yalnızca tanılama için kullanılabilir.");
+        }
         if(write && op!="guard" && !Admin) throw new IOException("Yönetici erişimi gerekli.");
         if(write && op!="guard") {
             Native.Other(d,Assembly.GetExecutingAssembly().Location);
@@ -104,17 +136,17 @@ public static class Storage {
         if(op=="rename") Options.CheckLabel(o.Label,p.Fs);
         if(o==null) o=new Options();
         var json=new JavaScriptSerializer();
-        var req=new{Op=op,Id=d==null?-1:d.Id,Key=d==null?"":d.Key,Layout=d==null?"":d.Layout,Part=p==null?-1:p.Number,Letter=p==null?"":p.Letter,Write=write,Path=path,o.Label,o.Fs,o.Style,o.Unit,o.Full,o.SliceStart,o.SliceSize};
+        var req=new{Op=op,Monitor=d!=null&&d.Monitor,SystemDisk=d!=null&&d.SystemDisk,Partial=d!=null&&d.Partial,Bus=d==null?"":d.Bus,Id=d==null?-1:d.Id,Key=d==null?"":d.Key,Layout=d==null?"":d.Layout,Part=p==null?-1:p.Number,Letter=p==null?"":p.Letter,Write=write,Path=path,o.Label,o.Fs,o.Style,o.Unit,o.Full,o.SliceStart,o.SliceSize};
         string ps=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
-        string arg="-NoLogo -NoProfile -NonInteractive -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(Resource("Storage.ps1")));
+        string arg="-NoLogo -NoProfile -NonInteractive -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(inspect)));
         var start=new ProcessStartInfo(ps,arg) { WorkingDirectory=Environment.SystemDirectory,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8 };
         start.EnvironmentVariables["LUMA_REQUEST"]=Convert.ToBase64String(Encoding.UTF8.GetBytes(json.Serialize(req)));
         start.EnvironmentVariables["PSModulePath"]=Path.Combine(Path.GetDirectoryName(ps),"Modules");
         using (var proc=Process.Start(start)) {
             var err=proc.StandardError.ReadToEndAsync();
             var output=proc.StandardOutput.ReadToEndAsync();
-            if(op=="list" || op=="guard" || op=="health") {
-                if(!proc.WaitForExit(45000)) { try {proc.Kill();} catch{} throw new IOException("Disk sorgusu zaman aşımına uğradı. USB bağlantısını kontrol edin."); }
+            if(inspect || op=="guard") {
+                if(!proc.WaitForExit(45000)) { try {proc.Kill();} catch{} throw new IOException("Disk sorgusu zaman aşımına uğradı. Bağlantıyı kontrol edin."); }
             } else proc.WaitForExit();
             string data=output.Result.Trim();
             err.Wait();
@@ -204,6 +236,7 @@ public static class Native {
             if(DeviceId(h)==d.Id) throw new IOException("Aynı fiziksel diske işlem yapılamaz.");
     }
     public static DirectIO Physical(Disk d,bool write) {
+        if(!d.CanScan || (write && !d.Writable))throw new IOException("Bu diskte fiziksel erişim kapalı.");
         if(!Storage.Admin) throw new IOException("Fiziksel erişim için yönetici yetkisi gerekli.");
         Storage.Guard(d,null,write);
         if(write) Other(d,Assembly.GetExecutingAssembly().Location);

@@ -1,6 +1,10 @@
 # Runs the embedded functions against in-memory objects only.
 $ErrorActionPreference='Stop'
 $source=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Storage.ps1'))
+$observeCommands=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Inventory.ps1'))
+$manageCommands=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Manage.ps1'))
+$dispatch='if (!$r.Write -and $r.Op -in "list","inventory","health","guard") {'+"`n"+$observeCommands+"`n} else {`n"+$manageCommands+"`n}"
+$source=$source.Replace('    #LUMA_OPERATIONS',$dispatch)
 $start=$source.IndexOf('function SafeDisk')
 $end=$source.LastIndexOf('try {', $source.IndexOf('$response=RunRequest'))
 $unit=$source.Substring($start,$end-$start)
@@ -12,7 +16,7 @@ $ast=[Management.Automation.Language.Parser]::ParseInput($unit,[ref]$tokens,[ref
 if($errors) {throw $errors[0]}
 foreach($cmd in $ast.FindAll({param($node) $node -is [Management.Automation.Language.CommandAst]},$true)) {
     $name=$cmd.GetCommandName()
-    if($name -notmatch "^Fake-($mocked)$" -and $name -notin 'SafeDisk','Identity','ListParts','Layout','Describe','CheckedDisk','Where-Object','ForEach-Object','Sort-Object','Start-Sleep','Out-Null') {throw "Unexpected command $name"}
+    if($name -notmatch "^Fake-($mocked)$" -and $name -notin 'LocalBus','MatchPhysical','MediaName','SafeDisk','Identity','ListParts','Layout','Describe','CheckedDisk','Where-Object','ForEach-Object','Sort-Object','Start-Sleep','Out-Null') {throw "Unexpected command $name"}
 }
 . ([scriptblock]::Create($unit))
 function Fake-Get-Disk($Number) { return $script:media }
@@ -22,7 +26,11 @@ function Fake-Get-Volume($Partition,$DiskImage,$ErrorAction) {
     return $script:vol
 }
 function Fake-Get-CimInstance($ClassName) {return $script:pageFile}
-function Fake-Get-PhysicalDisk($DeviceNumber){ return [pscustomobject]@{DeviceId='42';BusType='USB';Size=$script:media.Size;MediaType='SSD'} }
+function Fake-Get-PhysicalDisk($ErrorAction){
+    if($script:missingPhysical){throw 'No device counters'}
+    if($script:physicalOverride){return $script:physicalOverride}
+    return [pscustomobject]@{DeviceId='42';BusType=$script:media.BusType;Size=$script:media.Size;MediaType='SSD'}
+}
 function Fake-Get-StorageReliabilityCounter($Disk,$ErrorAction,$PhysicalDisk) {
     if($PhysicalDisk -and $script:fallback){return [pscustomobject]@{Temperature=27;Wear=4}}
     if ($Disk -ne $script:media){throw 'Unexpected disk'}
@@ -69,6 +77,7 @@ function MakePart {
     [pscustomobject]@{DiskNumber=42;PartitionNumber=1;DriveLetter='R';Offset=1MB;Size=63GB;IsBoot=$false;IsSystem=$false;Guid='PART-A'}
 }
 function SetupCase {
+    $script:physicalOverride=$null; $script:missingPhysical=$false
     $script:media=[pscustomobject]@{BusType='USB';Number=42;Path='FAKE';Size=64GB;UniqueId='ID';SerialNumber='SERIAL';FriendlyName='Example';LogicalSectorSize=512;IsBoot=$false;IsSystem=$false;IsOffline=$false;IsReadOnly=$false;IsClustered=$false;PartitionStyle='GPT';NumberOfPartitions=1;Guid='FAKE-GUID'}
     $script:partitions=@(MakePart)
     $script:vol=[pscustomobject]@{Path='GUID123';FileSystem='exFAT';Size=63GB;SizeRemaining=31GB;FileSystemLabel='Example'}
@@ -106,7 +115,7 @@ Reject 'invalid file system' {$r.Fs='OTHER'}
 Reject 'no write flag' {$r.Write=$false}
 Reject 'changed while preparing' {$script:swap=$true} 'clear'
 SetupCase
-$r.Op='list';$res=RunRequest
+$r.Op='list';$r.Write=$false;$res=RunRequest
 Check ($res.Disks.Count -eq 1 -and $res.Disks[0].Parts.Count -eq 1 -and !$history.Count) 'list'
 SetupCase
 $r.Op='format';$r.Full=$true;$r.Unit=4096;$r.Fs='NTFS';$res=RunRequest
@@ -157,4 +166,63 @@ SetupCase
 $r.Op='isolate';$r|Add-Member SliceStart (128MB);$r|Add-Member SliceSize (1000MB)
 $res=RunRequest
 Check ($res.Disk.Parts[0].Offset -eq 128MB -and $res.Disk.Parts[0].Size -eq 1000MB) 'isolated region exact boundaries'
+
+SetupCase
+$r.Op='inventory';$r.Write=$false
+$list=RunRequest
+Check ($list.Disks[0].Media -eq 'SSD' -and $list.Disks[0].Bus -eq 'USB' -and !$list.Disks[0].Monitor) 'USB bridge reporting SSD retained'
+$script:physicalOverride=@([pscustomobject]@{DeviceId='42';BusType='USB';Size=$media.Size;MediaType=3;SerialNumber='SERIAL'})
+Check ((RunRequest).Disks[0].Media -eq 'HDD') 'Numeric HDD'
+$script:physicalOverride[0].MediaType=4
+Check ((RunRequest).Disks[0].Media -eq 'SSD') 'Numeric SSD'
+$script:physicalOverride[0].SerialNumber='CONFLICT'
+Check ((RunRequest).Disks[0].Media -eq '') 'Conflicting serial is not a match'
+$script:physicalOverride[0].SerialNumber='SERIAL'
+$script:physicalOverride[0].DeviceId='41'
+Check ((RunRequest).Disks[0].Media -eq '') 'Never identify from size only'
+$script:physicalOverride[0].DeviceId='42'
+$script:physicalOverride+=$script:physicalOverride[0]
+Check ((RunRequest).Disks[0].Media -eq '') 'Ambiguous physical disk remains unclassified'
+$script:missingPhysical=$true
+Check ((RunRequest).Disks[0].Media -eq '') 'Missing media information does not hide USB'
+SetupCase
+$r.Write=$false;$r.Op='inventory'
+$media.BusType='NVMe';$media.IsSystem=$true;$media.IsBoot=$true
+$partitions[0].IsBoot=$true;$partitions[0].DriveLetter=$env:SystemDrive.Substring(0,1)
+$view=(RunRequest).Disks[0]
+Check ($view.SystemDisk -and $view.Monitor -and $view.ReadOnly -and $view.Bus -eq 'NVMe' -and $view.Parts.Count -eq 1) 'Windows NVMe visible, protected'
+$r.Op='list'
+Check ((RunRequest).Disks.Count -eq 0) 'Automatic mode excludes internal disks'
+$r=[pscustomobject]@{Op='health';Write=$false;Id=42;Key=$view.Key;Layout=$view.Layout;Bus='NVMe';Monitor=$true;SystemDisk=$true;Partial=$false}
+$script:unavailable=$false;$script:missingTemp=$false
+$res=RunRequest
+Check ($res.Disk.SystemDisk -and $res.Media -eq 'SSD' -and $res.Sensor.Temperature -eq 33 -and !$history.Count) 'Read system health with no modifications'
+$r.Op='guard';$null=RunRequest
+$media.SerialNumber='OTHER'
+$caught=$false
+try{$null=RunRequest}catch{$caught=$true}
+Check ($caught -and !$history.Count) 'Read-only guard detects internal disk replacement'
+foreach($op in @('format','rename','clear','reset','isolate','repairGuard','guard')){
+    Reject ("No internal "+$op) {$media.BusType='SATA';$r.Op=$op;$r | Add-Member Monitor $true}
+}
+SetupCase
+$r.Op='inventory';$r.Write=$false
+$media.BusType='SATA'
+$media.NumberOfPartitions=2
+$v=(RunRequest).Disks[0]
+Check ($v.Partial -and $v.Monitor -and $v.ReadOnly -and !$v.Parts.Count) 'Internal disk with inaccessible partition table is observation only'
+$media.NumberOfPartitions=1
+
+foreach($bus in @('SATA','NVMe','ATA','SAS','RAID','SD','17','11')) {
+    $media.BusType=$bus
+    $v=(RunRequest).Disks[0]
+    Check ($v.Bus -eq $bus -and $v.ReadOnly -and $v.Monitor -and !$v.SystemDisk) ("Monitor "+$bus)
+}
+foreach($bus in @('iSCSI','Virtual','File Backed Virtual','Unknown')){
+    $media.BusType=$bus
+    Check ((RunRequest).Disks.Count -eq 0) ("Skip "+$bus)
+}
+$media.BusType='SATA';$media.IsOffline=$true
+Check ((RunRequest).Disks.Count -eq 0) 'Skip offline media'
+Check ($observeCommands -notmatch 'Clear-Disk|Format-Volume|New-Partition|Initialize-Disk|Set-Volume|Mount-DiskImage') 'Observation script contains no changes'
 "PASSED $script:count mock cases"

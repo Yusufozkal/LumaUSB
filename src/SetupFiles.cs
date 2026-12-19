@@ -138,7 +138,7 @@ internal sealed class SetupFiles {
             var kinds=prior.Keys.ToDictionary(n=>n,n=>k.GetValueKind(n));
             try {
                 k.SetValue("InstallLocation",Folder);k.SetValue("DisplayName","Luma USB");
-                k.SetValue("DisplayVersion","2.0.0");k.SetValue("DisplayIcon","\""+Exe+"\",0");
+                k.SetValue("DisplayVersion","3.0.0");k.SetValue("DisplayIcon","\""+Exe+"\",0");
                 k.SetValue("UninstallString","\""+RemoveExe+"\" /remove");
                 k.SetValue("NoModify",1);k.SetValue("NoRepair",1);k.SetValue("EstimatedSize",(int)((Size+1023)/1024));
             } catch {

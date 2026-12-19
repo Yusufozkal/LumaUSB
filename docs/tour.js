@@ -5,7 +5,7 @@
   const images = window.lumaImages || {};
   const image = name => images[name] || "assets/" + name + ".png";
   const entries = [
-    ["Genel bakış","USB’ni tanı","Kapasiteyi ve boş alanı aynı ekranda gör. Birden fazla bellek bağlıysa disk numarası, etiket ve boyuta bakarak hedefini seç.","F5 ile listeyi yenile. Hedef seçimi bir disk işlemi başlatmaz.","drive","night","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+    ["İki mod","Üç adımda başla","Tam otomatik modda önce aygıtı, sonra işlemi seç. Son adımda ayarları gözden geçir. Detaylı moddan tüm araçlara ulaşabilirsin.","USB bağlantısını ve disk türünü ayrı gör. Tür bildirilmezse isteğe bağlı olarak kendin belirtebilirsin.","auto-devices","auto-dark","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
     ["Disk sağlığı","Okuma hatalarını gör","256 bölgeli yüzey haritası, yavaş blokları ve okunamayan sektörleri ayrı renklerle gösterir. Sonucu başka bir diske TXT olarak kaydet.","Hızlı örnekleme en çok 256 MiB okur. Tam tarama tüm mantıksal sektörleri okumayı dener.","surface-result","surface-night","M2 12h6l3-7 3 14 3-7h5M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20"],
     ["ISO atölyesi","Windows’u özelleştir","Bir ISO seç, sürümü belirle ve istersen Türkçe Q klavye, bölge ayarları ve ek dosyalar ekle. Yeni bir ISO kaydederken kaynak korunur.","USB’ye kurulum medyası yazmak tüm diski siler. Yerel kurulum tercihleri Windows sürümüne bağlıdır.","studio","studio","M5 8h14v9q0 5-5 5h-4q-5 0-5-5zM8 8V2h8v6M12 18v-6m-3 3 3-3 3 3"],
     ["Biçimlendir","Dosya sistemini seç","exFAT, NTFS veya FAT32 ile hızlı ya da tam biçimlendirme yap. İstersen diski tek bir GPT veya MBR bölümüyle hazırla.","Biçimlendirme seçilen bölümdeki verileri siler. Tek bölüme dönüştürme tüm diski siler.","format","full","M3 14 6 4h12l3 10M5 13h14q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2M15 16.5h2"],
@@ -15,12 +15,12 @@
     ["Rozetler","İlerlemeyi izle","Doğrulanmış yedek al, bir dosyanın özetini hesapla veya USB’yi güvenle çıkar. Sekiz görevle beş seviyeyi keşfet.","Görevler isteğe bağlıdır. Biçimlendirme, onarım ve tekrar tarama puan kazandırmaz.","missions","missions","M6 3h12v7a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5M18 5h4v2q0 5-5 5M12 16v5M7 21h10"]
   ];
   const samples={
-    0:[["Varsayılan"],["Orkide","purple","Ayarlar’dan renk paletini, görünümü ve hareketleri değiştirebilirsin."]],
-    1:[["Yüzey taraması"],["SMART","sensors","Desteklenen aygıtlarda sıcaklık, aşınma ve çalışma saati okunabilir. Buradaki değerler örnektir."],["Sınırlı erişim","sensor-missing","Bazı USB denetleyicileri sensör verisini iletmez. Yönetici olarak tekrar ölç. Sonuç yoksa durum bilinmiyor."],["Bölüm planı","exclude","Yeni bölüm oluşturmak tüm diski siler. Aynı bölümü biçimlendirmek sınırları korur. Ham yazma ve yeniden bölümleme bu ayrımı kaldırabilir."]],
+    0:[["Aygıtlar"],["İşlemler","actions","Bir işlem seçmek hiçbir dosyayı değiştirmez. Son adımda nasıl devam edeceğini görürsün."],["Hazırlık","plan-Format","Kullanım amacına göre exFAT, NTFS veya uygun boyuttaki aygıtlarda FAT32 önerilir."],["SSD","ssd","Harici SSD için sağlık ve yedekleme araçları öne çıkar."],["HDD","hdd","HDD’de önce yedekleme önerilir. Arıza uyarısında otomatik yazma seçenekleri kapanır."],["Detaylı","all-devices","USB’ler ve dahili diskler ayrı gruplardadır. Bilgisayarındaki diskleri salt okunur inceleyebilirsin."]],
+    1:[["Yüzey taraması"],["Sistem diski","protected-health","Windows diskinin sağlık bilgilerini görüntüle. Yazma ve yüzey taraması kapalı kalır."],["SMART","sensors","Desteklenen aygıtlarda sıcaklık, aşınma ve çalışma saati okunabilir. Buradaki değerler örnektir."],["Sınırlı erişim","sensor-missing","Bazı USB denetleyicileri sensör verisini iletmez. Yönetici olarak tekrar ölç. Sonuç yoksa durum bilinmiyor."],["Bölüm planı","exclude","Yeni bölüm oluşturmak tüm diski siler. Aynı bölümü biçimlendirmek sınırları korur. Ham yazma ve yeniden bölümleme bu ayrımı kaldırabilir."]],
     2:[["ISO ayarları"],["Önyükleme","boot","Windows UEFI veya ham imaj modunu seç. Bu iki işlem de hedefteki tüm bölümleri siler."]],
-    3:[["Hızlı","format","Hızlı biçimlendirme dosya sistemini yeniden oluşturur. Bazı veriler sonradan kurtarılabilir."],["Tam","full","Tam biçimlendirme seçilen birimin her sektörüne yazar. Görseldeki tek bölüme dönüştürme seçeneği tüm diski siler."]],
+    3:[["Ayırma birimi","units-help","? düğmesiyle dosya türünü seç. 5 KiB’lık örnekte boş kalan alanı karşılaştır. Öneriyi uygulamak yalnızca ayarı değiştirir."],["Hızlı","format","Hızlı biçimlendirme dosya sistemini yeniden oluşturur. Bazı veriler sonradan kurtarılabilir."],["Tam","full","Tam biçimlendirme seçilen birimin her sektörüne yazar. Görseldeki tek bölüme dönüştürme seçeneği tüm diski siler."]],
     4:[["İçerik kasası"],["BitLocker","lock0","BitLocker kullanılabilirliği Windows sürümüne bağlıdır. Örnek ekranda bu özellik kullanılamıyor."],["VeraCrypt","lock1","Ayrı kurulan VeraCrypt sihirbazında sistem dışı bölümü, aygıt numarasını ve boyutunu kontrol et."]],
-    5:[["Dosya yedeği"],["Kurtarma imajı","rescue","Okunamayan aralıklar sıfırla doldurulur ve hata günlüğüne yazılır. Kurtarmayı kopyada dene."]]
+    6:[["Kurtarma imajı"],["Doğrudan tara","recover","Kurtarılacak sürücüye yazma. Önce başka bir diskte kopya oluştur. Fiziksel arıza varsa uzman desteği al."],["Uyarı","caution","Sağlık uyarısında Tam otomatik mod, yazma işlemlerini gizleyerek kurtarmayı öne çıkarır."]]
   };
   const tabs = $(".tabs");
   const mode = matchMedia("(prefers-color-scheme: dark)");
@@ -117,7 +117,7 @@
   show(0,false);
   mode.addEventListener("change",theme);
   theme();
-  const skins=[["setup-intro","Açık görünüm · Buz"],["setup-dark","Koyu görünüm · Orkide"],["setup-install","Kısayol seçimi · Nane"]];
+  const skins=[["setup-intro","Açık görünüm · Buz"],["setup-dark","Koyu görünüm · Orkide"],["setup-install","Başlangıç modu · Nane"]];
   document.querySelectorAll("[data-skin]").forEach(button=>button.addEventListener("click",()=>{
     const [name,alt]=skins[Number(button.dataset.skin)];
     document.querySelectorAll("[data-skin]").forEach(node=>node.setAttribute("aria-pressed",node===button?"true":"false"));

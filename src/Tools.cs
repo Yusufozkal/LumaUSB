@@ -12,7 +12,7 @@ namespace Luma {
 partial class Shell {
     int speed=0;
     FrameworkElement ToolsPage() {
-        var menu=Segment(new[]{"Aygıt","SHA-256","Hız testi","Bad sektör","Ad değiştir"},tool,i=>{if(i==3){healthMode=1;Nav("health");}else{tool=i;Draw(false);}});
+        var menu=Segment(new[]{"Ad değiştir","SHA-256","Hız testi"},tool,i=>{tool=i;Draw(false);});
         FrameworkElement content;
         if(tool==1) {
             var expected=Field(checkHash,"İsteğe bağlı SHA-256");
@@ -32,8 +32,7 @@ partial class Shell {
                   var d=disk;var p=volume;int size=new[]{64,256,1024}[speed];
                   Run("Hız testi",j=>Util.Speed(d,p,size,j));
               },"speed","Arızalı veya veri kurtarılacak bir USB’de kullanmayın."));
-        } else if(tool==3) {return HealthPage();
-        } else if(tool==4) {
+        } else {
             var input=Field(rename,"Yeni birim adı");input.TextChanged+=(s,e)=>rename=input.Text;
             content=PanelOf(menu,Target(false),Labelled("Yeni birim adı",input),
               BottomAction("Adı kaydet",()=>{
@@ -43,26 +42,8 @@ partial class Shell {
                   Options.CheckLabel(rename,p.Fs);
                   Run("Ad değiştiriliyor",j=>{Storage.Call("rename",d,p,true,o);return "Yeni birim adı  ·  "+o.Label;},false,true);
               },"edit","Dosyalar korunur."));
-        } else {
-            var panel=Stack();
-            if(disk!=null) {
-                var status=disk.Health=="Healthy"?"Normal":disk.Health=="Warning"?"Uyarı":disk.Health=="Unhealthy"?"Sorun var":"Bilinmiyor";
-                panel.Children.Add(Margin(T(disk.Style+"  ·  "+disk.Sector+" bayt / sektör  ·  Windows durumu  ·  "+status+"  ·  "+(disk.ReadOnly?"Salt okunur":"Yazılabilir"),13.5,"muted",false,true),0,0,0,10));
-                foreach(var p in disk.Parts) {
-                    panel.Children.Add(Margin(SplitGrid(T(p.Title+(p.Ready?"   ·   "+p.Fs:"   ·   Harfsiz"),14,"ink",true),T(Util.Bytes(p.Size)+(p.Capacity==0?"":"   /   "+Util.Bytes(p.Free)+" boş"),13.5,"muted")),0,9));
-                }
-                if(disk.Parts.Length==0)panel.Children.Add(T("Bölüm bulunamadı.",14,"muted"));
-            } else panel.Children.Add(Note("USB seçtiğinizde bölüm, kapasite ve dosya sistemi bilgileri burada görünür. SHA-256 aracı USB olmadan da kullanılabilir."));
-            content=PanelOf(menu,Target(true,"Aygıt"),panel,
-                EqualGrid(12,Btn("Dosyaları aç",()=>{if(Need(true)) {Native.Match(disk,volume);Explore(volume.Root);}},"folder","soft"),
-                Btn("Güvenle çıkar",()=>{
-                    if(!Need(true))return;
-                    var d=disk;var p=volume;
-                    ShowSheet("USB’yi çıkar",Stack(T(d.Title+"\n"+d.Letters,15,"ink",true,true),Margin(Note("Önce tüm dosyaları kapatın. Windows güvenle çıkarabileceğinizi bildirmeden USB’yi ayırmayın."),0,15),
-                        Margin(Btn("Çıkarma isteği gönder",()=>Run("USB çıkarılıyor",j=>Eject(d,p),false,true,mission:EjectBadge),"eject"),0,18)),"eject");
-                },"eject","tint")));
         }
-        return Start("Araçlar","USB’nizi inceleyin, hızını ölçün ve dosyaları doğrulayın.",content);
+        return Start("Araçlar","Birim adını değiştirin, dosya doğrulayın veya USB hızını ölçün.",content);
     }
     static string Eject(Disk d,Part p) {
         Storage.Guard(d,p);
@@ -90,15 +71,15 @@ partial class Shell {
               SplitGrid(Stack(T("Windows erişimi",15,"ink",true),Margin(T(admin?"Yönetici olarak çalışıyor":"Standart kullanıcı",13,"muted"),0,4)),
                   admin?(FrameworkElement)Tile("shield","green"):Btn("Yönetici olarak aç",Elevate,"shield","tint"))),
             PanelOf(T("İsteğe bağlı araçlar",17,"ink",true),AddonRow(true),AddonRow(false)),
-            PanelOf(SplitGrid(Row(LoadArt("Logo.xaml",42),Margin(Stack(T("Luma USB",17,"ink",true),T("Sürüm 2.0  ·  Windows x64",13,"muted")),12)),
+            PanelOf(SplitGrid(Row(LoadArt("Logo.xaml",42),Margin(Stack(T("Luma USB",17,"ink",true),T("Sürüm 3.0  ·  Windows x64",13,"muted")),12)),
                Btn("Kullanım kılavuzu",Help,"info","soft")),
                T("F5 ile aygıtları yenileyin. Ctrl + 1–9 ile sayfalar arasında geçin. Esc ile açık iletişim kutusunu kapatın.",14,"muted",false,true),
-               Note("Luma USB yalnızca Windows’un USB olarak bildirdiği uygun diskleri listeler. Sistem ve önyükleme diskleri hedef olamaz.","green","shield")));
+               Note("Tam otomatik modda USB’ler görünür. Detaylı modda dahili diskleri de inceleyebilirsiniz. Bu diskler yazma işlemlerine kapalıdır.","green","shield")));
     }
     void Help() {
         var manual=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"LumaUSB-Kilavuz.html");
         ShowSheet("Kullanım kılavuzu",Stack(
-            T("1. Hedefi kontrol edin",15,"ink",true),Margin(T("Disk numarası, kapasite ve sürücü harfini eşleştirin. Yönetici moduna geçişte hedefi yeniden seçin.",14,"muted",false,true),0,6,0,16),
+            T("1. Aygıtı ve işlemi seçin",15,"ink",true),Margin(T("Tam otomatik mod size uygun işlemleri gösterir. Disk numarası, kapasite ve sürücü harfini eşleştirin. Biçimlendirirken ayırma biriminin yanındaki ? düğmesiyle yardım alın. Yönetici moduna geçişte hedefi yeniden seçin.",14,"muted",false,true),0,6,0,16),
             T("2. Verileri koruyun",15,"ink",true),Margin(T("Önce yedek alın. Silinmiş dosya arıyorsanız USB’ye hiçbir şey yazmayın ve kurtarma kopyasından çalışın.",14,"muted",false,true),0,6,0,16),
             T("3. Doğru yöntemi seçin",15,"ink",true),Margin(T("Windows ISO için UEFI, IMG ve Linux hibrit ISO için ham yazma kullanın. USB’yi tekrar normal kullanıma döndürmek için tek bölüme dönüştürün.",14,"muted",false,true),0,6,0,16),
             Note("Tam biçimlendirme, flash bellekte güvenli veri imhası garantisi vermez. Kasa parolasını ve BitLocker kurtarma anahtarını ayrı saklayın.","orange","warn"),
